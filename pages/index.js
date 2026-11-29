@@ -15,6 +15,7 @@ import { generateRedirectJson } from '@/lib/utils/redirect'
 import { checkDataFromAlgolia } from '@/lib/plugins/algolia'
 import pLimit from 'p-limit'
 import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
+import { buildReportCards } from '@/lib/utils/reportCards'
 
 /**
  * 首页布局
@@ -133,6 +134,8 @@ export async function getStaticProps(req) {
     props.posts = cleanPostSummaries(props.posts)
   }
   props.latestPosts = cleanPostSummaries(props.latestPosts)
+  // 首页「日报 · 周报」卡片
+  props.reportCards = buildReportCards(props.allPages)
   delete props.allPages
 
   return {

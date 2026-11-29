@@ -14,6 +14,8 @@ import {
   useState
 } from 'react'
 import Announcement from './components/Announcement'
+import ReportCards from '@/components/ReportCards'
+import LangToggle from '@/components/LangToggle'
 import ArticleDetail from './components/ArticleDetail'
 import { ArticleLock } from './components/ArticleLock'
 import BlogListBar from './components/BlogListBar'
@@ -204,6 +206,8 @@ const LayoutBase = props => {
 
         {/* 页脚 */}
         <Footer title={siteConfig('TITLE')} />
+        {/* 左下角中英切换 */}
+        <LangToggle post={post} />
       </div>
     </ThemeGlobalNext.Provider>
   )
@@ -224,6 +228,9 @@ const LayoutIndex = props => {
         <Announcement post={notice} />
       </Card>
 
+      {/* 日报 · 周报入口 */}
+      <ReportCards cards={props.reportCards} />
+
       <BlogListBar {...props} />
 
       {siteConfig('POST_LIST_STYLE') !== 'page' ? (
@@ -243,6 +250,9 @@ const LayoutIndex = props => {
 const LayoutPostList = props => {
   return (
     <>
+      {/* 日报 · 周报入口 */}
+      <ReportCards cards={props.reportCards} />
+
       <BlogListBar {...props} />
 
       {siteConfig('POST_LIST_STYLE') !== 'page' ? (
