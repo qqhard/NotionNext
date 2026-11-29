@@ -16,6 +16,7 @@ import {
 import Announcement from './components/Announcement'
 import ReportCards from '@/components/ReportCards'
 import LangToggle from '@/components/LangToggle'
+import NoticeBar from '@/components/NoticeBar'
 import ArticleDetail from './components/ArticleDetail'
 import { ArticleLock } from './components/ArticleLock'
 import BlogListBar from './components/BlogListBar'
@@ -223,13 +224,11 @@ const LayoutIndex = props => {
   const { notice } = props
   return (
     <>
-      {/* 首页移动端顶部显示公告 */}
-      <Card className='my-2 lg:hidden'>
-        <Announcement post={notice} />
-      </Card>
-
       {/* 日报 · 周报入口 */}
       <ReportCards cards={props.reportCards} />
+
+      {/* 首页移动端：紧凑公告条（放在报告区下面） */}
+      <NoticeBar notice={notice} />
 
       <BlogListBar {...props} />
 

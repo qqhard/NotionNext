@@ -104,7 +104,6 @@ export default function ReportCards({ cards }) {
         <div className='mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300'>
           <i className='fas fa-newspaper' />
           <span>{t.title}</span>
-          <span className='ml-auto text-[11px] text-gray-400'>{t.note}</span>
         </div>
         <div className='flex gap-7'>
           <Column label={t.rec} link={t.recLink} data={cards.rec} t={t} />
@@ -112,8 +111,8 @@ export default function ReportCards({ cards }) {
         </div>
       </section>
       {/* 手机 */}
-      <section className='w-full px-3 pb-1 pt-3 lg:hidden'>
-        <div className='mx-0.5 mb-2 flex items-center text-[13px] text-gray-600 dark:text-gray-300'>
+      <section className='my-2 w-full bg-white px-3 pb-3 pt-3.5 shadow-sm dark:bg-hexo-black-gray lg:hidden'>
+        <div className='mx-0.5 mb-2.5 flex items-center text-sm font-semibold text-gray-900 dark:text-gray-100'>
           <i className='fas fa-newspaper mr-1.5' />
           {t.title}
         </div>
