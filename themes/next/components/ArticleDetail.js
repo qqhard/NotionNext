@@ -3,6 +3,7 @@ import LazyImage from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import NotionPage from '@/components/NotionPage'
 import ShareBar from '@/components/ShareBar'
+import SubstackSubscribe from '@/components/SubstackSubscribe'
 import WWAds from '@/components/WWAds'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
@@ -23,7 +24,11 @@ import WordCount from '@/components/WordCount'
  */
 export default function ArticleDetail(props) {
   const { post, recommendPosts, prev, next } = props
-  const url = siteConfig('LINK') + useRouter().asPath
+  const router = useRouter()
+  // 多语言站（如 /en）的文章地址要带语言前缀；LINK 末尾的斜杠去掉，避免出现 //article
+  const localePrefix =
+    router?.locale && router.locale !== router.defaultLocale ? `/${router.locale}` : ''
+  const url = String(siteConfig('LINK') || '').replace(/\/+$/, '') + localePrefix + router.asPath
   const { locale } = useGlobal()
   const showArticleInfo = siteConfig('NEXT_ARTICLE_INFO', null, CONFIG)
   // 动画样式  首屏卡片不用，后面翻出来的加动画
@@ -105,6 +110,9 @@ export default function ArticleDetail(props) {
           <>
             {/* 分享 */}
             <ShareBar post={post} />
+
+            {/* 英文站原创文章：订阅卡 */}
+            <SubstackSubscribe post={post} />
 
             {/* 版权声明 */}
             {post?.type === 'Post' && (
