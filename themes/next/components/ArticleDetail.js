@@ -80,11 +80,7 @@ export default function ArticleDetail(props) {
                         {post?.publishDay}
                       </div>
                     </SmartLink>
-                    <span className='mr-2'>
-                      {' '}
-                      | <i className='far fa-calendar-check mr-2' />
-                      {post.lastEditedDay}{' '}
-                    </span>
+                    {/* 作者 2026-11-29：只显示发布日期，不显示更新日期 */}
 
                     <div className='hidden busuanzi_container_page_pv font-light mr-2'>
                       <i className='mr-1 fas fa-eye' />

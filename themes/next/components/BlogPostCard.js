@@ -36,7 +36,7 @@ const BlogPostCard = ({ post, index, showSummary }) => {
             {...aosProps}
             href={post?.href}
             passHref
-            className={`cursor-pointer text-3xl ${showPreview ? 'text-center' : ''} leading-tight text-gray-700 dark:text-gray-100 hover:text-blue-500 dark:hover:text-blue-400`}>
+            className={`cursor-pointer text-2xl lg:text-[28px] font-medium ${showPreview ? 'text-center' : ''} leading-snug text-gray-800 dark:text-gray-100 hover:text-blue-500 dark:hover:text-blue-400`}>
             {siteConfig('POST_TITLE_ICON') && (
               <NotionIcon icon={post.pageIcon} />
             )}{' '}
