@@ -9,6 +9,7 @@ import Logo from './Logo'
 import { MenuList } from './MenuList'
 import SearchInput from './SearchInput'
 import Toc from './Toc'
+import LangToggle from '@/components/LangToggle'
 
 /**
  * 侧边平铺
@@ -42,6 +43,8 @@ const SideAreaLeft = props => {
               <SearchInput {...props} />
             </div>
           )}
+          {/* 中英切换 */}
+          <LangToggle post={post} variant='inline' />
         </section>
       </section>
 
