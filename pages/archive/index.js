@@ -5,6 +5,7 @@ import { isBrowser } from '@/lib/utils'
 import { formatDateFmt } from '@/lib/utils/formatDate'
 import { DynamicLayout } from '@/themes/theme'
 import { useEffect } from 'react'
+import { getListRevalidate } from '@/lib/utils/revalidate'
 
 /**
  * 归档首页
@@ -62,11 +63,7 @@ export async function getStaticProps({ locale }) {
     props,
     revalidate: process.env.EXPORT
       ? undefined
-      : siteConfig(
-          'NEXT_REVALIDATE_SECOND',
-          BLOG.NEXT_REVALIDATE_SECOND,
-          props.NOTION_CONFIG
-        )
+      : getListRevalidate(props)
   }
 }
 

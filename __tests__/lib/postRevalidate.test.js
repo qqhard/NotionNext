@@ -3,30 +3,38 @@ jest.mock('@/blog.config', () => ({
   __esModule: true,
   default: {
     NEXT_REVALIDATE_SECOND: 86400,
-    NEXT_REVALIDATE_OLD_POST_DAYS: 7,
-    NEXT_REVALIDATE_OLD_POST_SECOND: 604800
+    NEXT_REVALIDATE_LIST_SECOND: 604800
   }
 }))
-import { getPostRevalidate } from '@/lib/utils/revalidate'
+import { getListRevalidate, getPostRevalidate } from '@/lib/utils/revalidate'
 
 const DAY = 24 * 60 * 60 * 1000
-const now = Date.UTC(2026, 10, 25)
+const now = Date.UTC(2026, 10, 29)
 const run = post => getPostRevalidate({ post }, now)
-const old = { type: 'Post', publishDate: now - 30 * DAY }
+const post = { type: 'Post', publishDate: now - 30 * DAY }
 
 describe('getPostRevalidate', () => {
-  test('7 天以上的文章缓存 7 天', () => {
-    expect(run(old)).toBe(604800)
-    expect(run({ ...old, publishDate: now - 7 * DAY })).toBe(604800)
+  test('文章和独立页面不按时间重建', () => {
+    expect(run(post)).toBe(false)
+    expect(run({ ...post, publishDate: now - DAY })).toBe(false)
+    expect(run({ ...post, type: 'Page' })).toBe(false)
+    expect(run({ ...post, publishDate: undefined })).toBe(false)
   })
-  test('近 7 天的文章沿用默认', () => {
-    expect(run({ ...old, publishDate: now - 6 * DAY })).toBe(86400)
+  test('手动锁定的文章不按时间重建', () => {
+    expect(run({ ...post, paywall: { freeAt: null } })).toBe(false)
   })
-  test('锁定、密码、独立页面、无日期、404 沿用默认', () => {
-    expect(run({ ...old, paywall: { freeAt: null } })).toBe(86400)
-    expect(run({ ...old, password: 'protected' })).toBe(86400)
-    expect(run({ ...old, type: 'Page' })).toBe(86400)
-    expect(run({ ...old, publishDate: undefined })).toBe(86400)
-    expect(run(null)).toBe(86400)
+  test('按天数锁定的文章缓存到解锁之后 1 分钟', () => {
+    expect(run({ ...post, paywall: { freeAt: now + 2 * DAY } })).toBe(2 * 86400 + 60)
+    expect(run({ ...post, paywall: { freeAt: now - 1000 } })).toBe(60)
+  })
+  test('密码文章沿用默认，404 用列表页兜底时间', () => {
+    expect(run({ ...post, password: 'protected' })).toBe(86400)
+    expect(run(null)).toBe(604800)
+  })
+})
+
+describe('getListRevalidate', () => {
+  test('列表页 7 天兜底', () => {
+    expect(getListRevalidate({})).toBe(604800)
   })
 })

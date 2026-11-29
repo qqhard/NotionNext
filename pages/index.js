@@ -16,6 +16,7 @@ import { checkDataFromAlgolia } from '@/lib/plugins/algolia'
 import pLimit from 'p-limit'
 import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
 import { buildReportCards } from '@/lib/utils/reportCards'
+import { getListRevalidate } from '@/lib/utils/revalidate'
 
 /**
  * 首页布局
@@ -142,11 +143,7 @@ export async function getStaticProps(req) {
     props,
     revalidate: process.env.EXPORT
       ? undefined
-      : siteConfig(
-          'NEXT_REVALIDATE_SECOND',
-          BLOG.NEXT_REVALIDATE_SECOND,
-          props.NOTION_CONFIG
-        )
+      : getListRevalidate(props)
   }
 }
 

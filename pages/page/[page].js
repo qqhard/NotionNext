@@ -5,6 +5,7 @@ import { fetchGlobalAllData, getPostBlocks } from '@/lib/db/SiteDataApi'
 import { formatNotionBlock } from '@/lib/db/notion/getPostBlocks'
 import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
 import { DynamicLayout } from '@/themes/theme'
+import { getListRevalidate } from '@/lib/utils/revalidate'
 
 /**
  * 文章列表分页
@@ -72,11 +73,7 @@ export async function getStaticProps({ params: { page }, locale }) {
     props,
     revalidate: process.env.EXPORT
       ? undefined
-      : siteConfig(
-          'NEXT_REVALIDATE_SECOND',
-          BLOG.NEXT_REVALIDATE_SECOND,
-          props.NOTION_CONFIG
-        )
+      : getListRevalidate(props)
   }
 }
 
