@@ -4,6 +4,7 @@ import { getPwaConfig } from '@/lib/pwa'
 import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
 import { isHttpLink, loadExternalResource } from '@/lib/utils'
 import { isNoindexPost } from '@/lib/utils/noindex'
+import { getLangAlternate, langSwitchScript } from '@/lib/utils/langSwitch'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
@@ -132,6 +133,10 @@ const SEO = props => {
   const TWITTER_CREATOR = siteConfig('TWITTER_CREATOR', '', NOTION_CONFIG)
 
   const AUTHOR = siteConfig('AUTHOR')
+  // 中英文版本互指 + 按系统语言自动切换
+  const langAlt = getLangAlternate(router, post)
+  const siteOrigin = String(LINK || '').replace(/\/+$/, '')
+
   return (
     <Head>
       <link rel='icon' href={favicon} />
@@ -290,6 +295,21 @@ const SEO = props => {
       )}
 
       {children}
+      {langAlt && (
+        <>
+          <link rel='alternate' hrefLang='zh-CN' href={siteOrigin + langAlt.zhPath} />
+          <link rel='alternate' hrefLang='en' href={siteOrigin + langAlt.enPath} />
+          <link rel='alternate' hrefLang='x-default' href={siteOrigin + langAlt.zhPath} />
+        </>
+      )}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: langSwitchScript(
+            langAlt?.cur || (/^en/i.test(router?.locale || '') && router?.locale !== router?.defaultLocale ? 'en' : 'zh'),
+            langAlt ? (langAlt.cur === 'en' ? langAlt.zhPath : langAlt.enPath) : ''
+          )
+        }}
+      />
     </Head>
   )
 }
