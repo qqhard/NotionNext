@@ -7,9 +7,11 @@ const blockText = block =>
 
 export default function NoticeBar({ notice }) {
   const blocks = notice?.blockMap?.block || {}
-  const rootId = Object.keys(blocks).find(
-    key => key.replace(/-/g, '') === String(notice?.id || '').replace(/-/g, '')
-  )
+  // 公告的 props 里没有 id，按 id 找不到时取 blockMap 里的 page 块
+  const rootId =
+    Object.keys(blocks).find(
+      key => notice?.id && key.replace(/-/g, '') === String(notice.id).replace(/-/g, '')
+    ) || Object.keys(blocks).find(key => blocks[key]?.value?.type === 'page')
   const ids = blocks[rootId]?.value?.content || []
   const lines = ids.map(id => blockText(blocks[id]?.value)).filter(Boolean)
   if (!lines.length) return null
