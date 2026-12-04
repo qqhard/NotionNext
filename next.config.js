@@ -221,6 +221,8 @@ const nextConfig = {
     ? undefined
     : {
       defaultLocale: BLOG.LANG,
+      // 关掉服务端按 Accept-Language 跳转，语言切换只交给 langSwitch.js，避免「/」和「/en」来回跳
+      localeDetection: false,
       // 支持的所有多语言,按需填写即可
       locales: locales
     },

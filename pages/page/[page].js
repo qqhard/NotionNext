@@ -53,6 +53,14 @@ export async function getStaticProps({ params: { page }, locale }) {
   )
   props.page = page
 
+  // 超出总页数的分页没有文章，返回 404，避免被搜索引擎当成软 404
+  if (!props.posts?.length) {
+    return {
+      notFound: true,
+      revalidate: process.env.EXPORT ? undefined : getListRevalidate(props)
+    }
+  }
+
   // 处理预览
   if (siteConfig('POST_LIST_PREVIEW', false, props?.NOTION_CONFIG)) {
     for (const i in props.posts) {
