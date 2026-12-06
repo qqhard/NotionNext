@@ -5,7 +5,7 @@ name: Cloudflare static site
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
+    paths-ignore: ['**.md', 'docs/**', '.github/**', 'cf/static/**']
   schedule:
     - cron: '7 * * * *'
   repository_dispatch:
@@ -18,6 +18,10 @@ on:
         default: false
       all:
         description: 整站重抓，连旧日报周报也重抓（改了样式时用）
+        type: boolean
+        default: false
+      redeploy:
+        description: 没有改动也重新部署一次（改了 cf/static 里的配置时用）
         type: boolean
         default: false
       check:
@@ -109,7 +113,7 @@ jobs:
         id: snap
         run: >-
           python3 cf/incremental.py --base http://127.0.0.1:3100 --next .next --public public
-          --out cf-out --state cf-state/state.json --workers 6 --live https://recsys-blog.pages.dev
+          --out cf-out --state cf-state/state.json --workers 6 --live https://blog.recsys-frontier.com
           ${{ (github.event_name == 'push' || inputs.full || inputs.all) && '--full' || '' }}
           ${{ inputs.all && '--all' || '' }}
           ${{ steps.next-cache.outputs.cache-hit != 'true' && '--fresh-build' || '' }}
@@ -124,13 +128,10 @@ jobs:
           key: cf-out-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 部署
-        if: steps.snap.outputs.changed == 'true'
+        if: steps.snap.outputs.changed == 'true' || inputs.redeploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_PUBLIC: ${{ vars.CF_PUBLIC }}
         run: |
-          cp cf/static/_redirects cf/static/_routes.json cf-out/
-          if [ "$CF_PUBLIC" = "true" ]; then cp cf/static/_headers cf-out/_headers
-          else cat cf/static/_headers cf/static/_headers.noindex > cf-out/_headers; fi
+          cp cf/static/_headers cf/static/_redirects cf/static/_routes.json cf-out/
           npx --yes wrangler@3 pages deploy cf-out --project-name recsys-blog --branch main --commit-dirty=true
