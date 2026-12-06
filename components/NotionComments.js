@@ -16,6 +16,9 @@ const formatTime = value => {
   return date.toLocaleDateString()
 }
 
+// 名字和邮箱记在读者自己的浏览器里，下次不用重填
+const PROFILE_KEY = 'notion-comments-profile'
+
 const getInitial = name => (name || '?').trim().slice(0, 1).toUpperCase()
 
 const NotionComments = ({ postId }) => {
@@ -51,6 +54,14 @@ const NotionComments = ({ postId }) => {
   }, [postId])
 
   useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}')
+      if (saved.nickname) setNickname(saved.nickname)
+      if (saved.email) setAuthor(saved.email)
+    } catch (e) {}
+  }, [])
+
+  useEffect(() => {
     if (!postId) return
     void loadComments()
   }, [loadComments, postId])
@@ -79,8 +90,24 @@ const NotionComments = ({ postId }) => {
           website
         })
       })
-      if (!response.ok) throw new Error('Failed to submit comment')
+      if (!response.ok) {
+        const message =
+          response.status === 403
+            ? '这个名字是作者专用的，换一个名字吧'
+            : response.status === 429
+              ? '评论太频繁了，请稍后再试'
+              : response.status === 400
+                ? '内容或邮箱格式不对，请检查一下'
+                : '评论提交失败，请稍后重试'
+        throw new Error(message)
+      }
       const result = await response.json()
+      try {
+        localStorage.setItem(
+          PROFILE_KEY,
+          JSON.stringify({ nickname: nickname.trim(), email: author.trim() })
+        )
+      } catch (e) {}
       setContent('')
       setReplyTo('')
       setNotice(
@@ -91,7 +118,7 @@ const NotionComments = ({ postId }) => {
       }
       await loadComments()
     } catch (error) {
-      setError('评论提交失败，请稍后重试')
+      setError(error.message || '评论提交失败，请稍后重试')
     } finally {
       setSubmitting(false)
     }
@@ -149,6 +176,11 @@ const NotionComments = ({ postId }) => {
             <span className='font-medium text-gray-900 dark:text-gray-100'>
               {comment.author}
             </span>
+            {comment.isAuthor && (
+              <span className='rounded bg-blue-600 px-1.5 py-0.5 text-xs leading-none text-white'>
+                作者
+              </span>
+            )}
             <time className='text-gray-500 dark:text-gray-400'>
               {formatTime(comment.createdTime)}
             </time>
@@ -246,7 +278,7 @@ const NotionComments = ({ postId }) => {
             tabIndex={-1}
             value={website}
           />
-          <div className='grid gap-2 sm:grid-cols-[1fr_auto]'>
+          <div className='grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]'>
             <input
               className='min-w-0 rounded-md border border-gray-300 bg-transparent p-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600'
               maxLength={40}
@@ -254,6 +286,14 @@ const NotionComments = ({ postId }) => {
               placeholder='你的名字'
               required
               value={nickname}
+            />
+            <input
+              className='min-w-0 rounded-md border border-gray-300 bg-transparent p-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600'
+              maxLength={254}
+              onChange={event => setAuthor(event.target.value)}
+              placeholder='邮箱（选填，有人回复时通知你）'
+              type='email'
+              value={author}
             />
             <button
               type='submit'
@@ -263,6 +303,9 @@ const NotionComments = ({ postId }) => {
               {submitting ? '提交中...' : replyTarget ? '回复' : '评论'}
             </button>
           </div>
+          <p className='text-xs text-gray-500 dark:text-gray-400'>
+            邮箱不会公开，只用来通知你收到了回复。
+          </p>
         </form>
       </section>
 

@@ -1,9 +1,15 @@
 // 博客评论接口（Cloudflare Pages Function，替代 NotionNext 的 pages/api/notion-comments.js）
 // 作者 2026-12-06 定：免登录，填名字就能发；先发后审（直接显示，作者在 Notion 删 / 改 Status=Spam）；
 // 防刷：隐藏字段 website + D1 按 IP 限频（每分钟 3 条、每天 20 条，全站每天 300 条）。
-// 环境：NOTION_TOKEN、COMMENTS_DB（Notion 数据库 id）、绑定 D1 → env.RL
+// 12-07 作者定：读者可选填邮箱（存 Author 列，只在 Notion 里看得到，接口不返回），有人回复时由 NAS n8n「博客评论通知」发邮件；
+// 作者在名字栏填「九老师#口令」发言，显示为「九老师」并带「作者」标识（IsAuthor 列），作者名字别人不能用。
+// 环境：NOTION_TOKEN、COMMENTS_DB（Notion 数据库 id）、AUTHOR_KEY（作者口令）、绑定 D1 → env.RL
 const NOTION = 'https://api.notion.com/v1'
 const MAX_CONTENT = 2000, MAX_NICK = 40
+const AUTHOR_NAME = '九老师'
+// 作者专用的名字（去空格、小写后比较）：不带口令时拒绝
+const RESERVED = new Set(['九老师', '作者', '博主', '站长', 'shawn', 'shawnliu', 'recsysfrontier', 'admin', '管理员'])
+const norm = s => s.replace(/\s+/g, '').toLowerCase()
 
 const notion = (env, path, body, method = 'POST') =>
   fetch(NOTION + path, {
@@ -26,6 +32,7 @@ const format = page => {
     author: text(p.Nickname) || 'anonymous',
     emailHash: '',
     level: p.Level?.number || 1,
+    isAuthor: !!p.IsAuthor?.checkbox,
     status: p.Status?.select?.name || '',
     createdTime: p.CreatedAt?.date?.start || page.created_time
   }
@@ -81,7 +88,7 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json() } catch { return json({ error: 'Bad JSON' }, 400) }
   const postId = String(body?.postId || '').trim()
   const content = String(body?.content || '').trim()
-  const nickname = String(body?.nickname || '').trim()
+  let nickname = String(body?.nickname || '').trim()
   const author = String(body?.author || '').trim().toLowerCase()
   const parentId = String(body?.parentId || '').trim()
   if (String(body?.website || '').trim()) return json({ ok: true }) // 隐藏字段被填 = 机器人，假装成功
@@ -92,9 +99,18 @@ export async function onRequestPost({ request, env }) {
   if (parentId.length > 100) return json({ error: 'Invalid parentId' }, 400)
   const ref = request.headers.get('origin') || request.headers.get('referer') || ''
   if (ref && !/^https:\/\/([a-z0-9-]+\.)*(recsys-frontier\.com|recsys-blog\.pages\.dev)(\/|$)/.test(ref)) return json({ error: 'Forbidden' }, 403)
+  // 作者口令：「名字#口令」，口令对上就是作者；名字是作者专用的而口令不对，拒绝；其他带 # 的名字原样保留
+  let isAuthor = false
+  const at = nickname.lastIndexOf('#')
+  if (at >= 0 && env.AUTHOR_KEY && nickname.slice(at + 1).trim() === env.AUTHOR_KEY) {
+    nickname = nickname.slice(0, at).trim() || AUTHOR_NAME
+    isAuthor = true
+  } else if (RESERVED.has(norm(at >= 0 ? nickname.slice(0, at) : nickname))) {
+    return json({ error: 'Reserved nickname' }, 403)
+  }
   const ipHash = await sha((request.headers.get('cf-connecting-ip') || 'unknown') + (env.COMMENTS_DB || ''))
   try {
-    if (await limited(env, ipHash)) return json({ error: 'Too many comments' }, 429)
+    if (!isAuthor && (await limited(env, ipHash))) return json({ error: 'Too many comments' }, 429)
     let level = 1
     if (parentId) {
       const parent = await notion(env, `/pages/${parentId}`, null, 'GET')
@@ -117,7 +133,8 @@ export async function onRequestPost({ request, env }) {
         CreatedAt: { date: { start: new Date().toISOString() } },
         ...(author ? { Author: { email: author } } : {}),
         IpHash: { rich_text: [{ text: { content: ipHash } }] },
-        Source: { select: { name: 'blog' } }
+        Source: { select: { name: 'blog' } },
+        IsAuthor: { checkbox: isAuthor }
       }
     })
     return json({ comment: format(page), pending: false })

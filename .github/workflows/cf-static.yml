@@ -28,6 +28,14 @@ on:
         description: 只检查 Cloudflare 令牌能否部署
         type: boolean
         default: false
+      preview:
+        description: 只编译当前分支、抓几页，部署到测试地址 preview.recsys-blog.pages.dev（改样式先给作者看）
+        type: boolean
+        default: false
+      preview_paths:
+        description: 测试地址要抓的页面（空格分隔）
+        type: string
+        default: / /article/scaling-moat /en/article/scaling-moat-en
 
 permissions:
   contents: read
@@ -47,8 +55,39 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@3 pages project list | grep recsys-blog
 
+  preview:
+    if: github.repository == 'qqhard/NotionNext' && inputs.preview
+    concurrency:
+      group: cf-preview
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: 读编译配置
+        run: grep -E '^[A-Z_]+=' cf/build.env >> "$GITHUB_ENV"
+      - name: 编译
+        run: yarn build
+      - name: 抓取并部署到测试地址
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PATHS: ${{ inputs.preview_paths }}
+        run: |
+          nohup yarn start -p 3100 > /tmp/next.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
+          mkdir -p pv/_next && cp -r .next/static pv/_next/ && cp -r public/. pv/
+          python3 cf/snapshot.py --base http://127.0.0.1:3100 --next .next --out pv --paths $PATHS
+          cp cf/static/_headers cf/static/_redirects cf/static/_routes.json pv/
+          npx --yes wrangler@3 pages deploy pv --project-name recsys-blog --branch preview --commit-dirty=true
+
   publish:
-    if: github.repository == 'qqhard/NotionNext' && !inputs.check
+    if: github.repository == 'qqhard/NotionNext' && !inputs.check && !inputs.preview
     concurrency:
       group: cf-static
       cancel-in-progress: false
