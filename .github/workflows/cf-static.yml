@@ -5,7 +5,7 @@ name: Cloudflare static site
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', '.github/**', 'cf/static/**', 'cf/*.py']
+    paths-ignore: ['**.md', 'docs/**', '.github/**', 'cf/static/**', 'cf/*.py', 'functions/**']
   schedule:
     - cron: '7 * * * *'
   repository_dispatch:

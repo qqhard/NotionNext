@@ -101,7 +101,9 @@ export async function onRequestPost({ request, env }) {
       if (text(parent.properties?.PostId) !== postId) return json({ error: 'Invalid parent' }, 400)
       level = (parent.properties?.Level?.number || 1) + 1
     }
-    const article = (ref.match(/^https:\/\/[^/]+(\/[^?#]*)/) || [])[1] || ''
+    // 文章地址取 Referer 的路径（Origin 不带路径）；没有就留空
+    const referer = request.headers.get('referer') || ''
+    const article = (referer.match(/^https:\/\/[^/]+(\/[^?#]*)/) || [])[1] || ''
     const page = await notion(env, '/pages', {
       parent: { database_id: env.COMMENTS_DB },
       properties: {
