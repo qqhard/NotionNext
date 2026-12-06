@@ -5,7 +5,7 @@ name: Cloudflare static site
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', '.github/**', 'cf/static/**']
+    paths-ignore: ['**.md', 'docs/**', '.github/**', 'cf/static/**', 'cf/*.py']
   schedule:
     - cron: '7 * * * *'
   repository_dispatch:
@@ -35,11 +35,6 @@ permissions:
 env:
   NEXT_TELEMETRY_DISABLED: '1'
   NOTION_NEXT_NOTION_CACHE_DIR: /tmp/notion-cache
-  NEXT_PUBLIC_THEME: next
-  NEXT_PUBLIC_COMMENT_NOTION_ENABLE: 'true'
-  NEXT_PUBLIC_ANALYTICS_GOOGLE_ID: G-GYYEEJB8NT
-  NEXT_PUBLIC_REVALIDATE_SECOND: '86400'
-  NEXT_PUBLIC_PAYWALL_ENABLE: 'true'
 
 jobs:
   check:
@@ -69,12 +64,16 @@ jobs:
 
       - run: yarn install --frozen-lockfile
 
+      - name: 读编译配置
+        run: grep -E '^[A-Z_]+=' cf/build.env >> "$GITHUB_ENV"
+
+      # 编译留底按博客源码的哈希存：只改工作流、cf/ 脚本、文档的提交不重新编译，也就不用整站重抓
       - name: 取编译留底
         id: next-cache
         uses: actions/cache/restore@v6
         with:
           path: .next
-          key: cf-next-${{ github.sha }}
+          key: cf-next-${{ hashFiles('cf/build.env', 'package.json', 'yarn.lock', 'patches/**', 'next.config.js', 'blog.config.js', '*.config.js', 'conf/**', 'components/**', 'lib/**', 'pages/**', 'themes/**', 'styles/**', 'hooks/**', 'public/**', 'types/**') }}
 
       - name: 编译
         if: steps.next-cache.outputs.cache-hit != 'true'
@@ -85,7 +84,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .next
-          key: cf-next-${{ github.sha }}
+          key: cf-next-${{ hashFiles('cf/build.env', 'package.json', 'yarn.lock', 'patches/**', 'next.config.js', 'blog.config.js', '*.config.js', 'conf/**', 'components/**', 'lib/**', 'pages/**', 'themes/**', 'styles/**', 'hooks/**', 'public/**', 'types/**') }}
 
       - name: 取静态页留底
         uses: actions/cache/restore@v6

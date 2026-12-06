@@ -11,6 +11,7 @@
 - `cf/snapshot.py`：抓取工具函数
 - `cf/static/`：`_headers`（只给 *.pages.dev 加 noindex，正式域名 blog.recsys-frontier.com 正常收录）、`_redirects`、`_routes.json`；只改这些时 workflow_dispatch 勾 redeploy
 - `functions/api/notion-comments.js`：评论接口（Pages Function），评论存 Notion 数据库；`NOTION_TOKEN`、`COMMENTS_DB` 和限频用的 D1 绑定 `RL` 配在 Pages 项目里，不在仓库
+- `cf/build.env`：编译期公开配置（主题、评论、统计、付费墙开关）；编译留底按它和博客源码的哈希存，只改工作流 / cf 脚本不会重新编译
 - 密钥：仓库 secrets 里只有 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`
 
 付费文章的全文只在构建机内存里出现；抓下来的页面只有预览，留底缓存（`cf-out`、`.next` 去掉 `.next/cache`）里也没有全文。日志只打路径。
