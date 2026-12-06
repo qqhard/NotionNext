@@ -235,7 +235,7 @@ def main():
             revalidate(a.base, paths, invalidate=False)
         crawl(a.base, out, build_id, paths, a.workers)
         # 枚举漏掉的页面（菜单里的独立页面等）从已抓页面的链接补
-        seen = set(paths); extra = []
+        seen = set(paths) | kept; extra = []  # 沿用的旧页面不算「漏掉」
         for f in out.rglob("*.html"):
             for l in S.links(f.read_bytes(), urllib.parse.urlsplit(a.base).netloc):
                 if l not in seen:
