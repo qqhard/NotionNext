@@ -13,13 +13,17 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: 整站重抓
+        description: 整站重抓（30 天前的日报周报沿用上一版）
         type: boolean
         default: false
-
-concurrency:
-  group: cf-static
-  cancel-in-progress: false
+      all:
+        description: 整站重抓，连旧日报周报也重抓（改了样式时用）
+        type: boolean
+        default: false
+      check:
+        description: 只检查 Cloudflare 令牌能否部署
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,8 +38,21 @@ env:
   NEXT_PUBLIC_PAYWALL_ENABLE: 'true'
 
 jobs:
+  check:
+    if: github.repository == 'qqhard/NotionNext' && inputs.check
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查令牌
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 pages project list | grep recsys-blog
+
   publish:
-    if: github.repository == 'qqhard/NotionNext'
+    if: github.repository == 'qqhard/NotionNext' && !inputs.check
+    concurrency:
+      group: cf-static
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -92,9 +109,19 @@ jobs:
         id: snap
         run: >-
           python3 cf/incremental.py --base http://127.0.0.1:3100 --next .next --public public
-          --out cf-out --state cf-state/state.json --workers 6
-          ${{ (github.event_name == 'push' || inputs.full) && '--full' || '' }}
+          --out cf-out --state cf-state/state.json --workers 8 --live https://recsys-blog.pages.dev
+          ${{ (github.event_name == 'push' || inputs.full || inputs.all) && '--full' || '' }}
+          ${{ inputs.all && '--all' || '' }}
           ${{ steps.next-cache.outputs.cache-hit != 'true' && '--fresh-build' || '' }}
+
+      - name: 存静态页留底
+        if: steps.snap.outputs.changed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            cf-out
+            cf-state
+          key: cf-out-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 部署
         if: steps.snap.outputs.changed == 'true'
@@ -107,12 +134,3 @@ jobs:
           if [ "$CF_PUBLIC" = "true" ]; then cp cf/static/_headers cf-out/_headers
           else cat cf/static/_headers cf/static/_headers.noindex > cf-out/_headers; fi
           npx --yes wrangler@3 pages deploy cf-out --project-name recsys-blog --branch main --commit-dirty=true
-
-      - name: 存静态页留底
-        if: steps.snap.outputs.changed == 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            cf-out
-            cf-state
-          key: cf-out-${{ github.run_id }}-${{ github.run_attempt }}

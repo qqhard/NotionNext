@@ -9,7 +9,7 @@
 页面先调本机 /api/revalidate 重新生成（编译时预渲染的列表页是旧的），再抓成静态文件。
 有改动时向 $GITHUB_OUTPUT 写 changed=true；日志只打路径，不打正文。
 """
-import argparse, datetime, hashlib, json, math, os, shutil, sys, time, urllib.parse, urllib.request
+import argparse, datetime, hashlib, json, math, os, re, shutil, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -106,6 +106,49 @@ def crawl(base, out, build_id, paths, workers):
     return ok
 
 
+REPORT = re.compile(r"daily|weekly|report")
+
+
+def keep_old_reports(prev, out, new, now):
+    """全量时 30 天前的日报周报不重抓，沿用上一版的页面和数据（内容不会再变；改过的看编辑时间，照样重抓）。"""
+    old_bid = (prev / "_build_id").read_text().strip() if (prev / "_build_id").exists() else ""
+    if not old_bid:
+        return set()
+    kept = set()
+    for loc, pre in LOCS:
+        f = prev / S.data_url(old_bid, f"{pre}/archive").lstrip("/")
+        if not f.exists():
+            continue
+        before = posts_of(load_archive(f.read_text()), pre)
+        for pid, p in posts_of(new[loc], pre).items():
+            b = before.get(pid)
+            if not (REPORT.search(p["href"]) and p["date"] and p["date"] / 1000 < now - 30 * 86400):
+                continue
+            if not b or b["edited"] != p["edited"] or b["href"] != p["href"]:
+                continue
+            files = [S.html_file(prev, p["href"]), prev / S.data_url(old_bid, p["href"]).lstrip("/")]
+            if not all(x.exists() for x in files):
+                continue
+            for x in files:
+                dst = out / x.relative_to(prev)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(x, dst)
+            kept.add(p["href"])
+    print(f"沿用上一版的旧日报周报 {len(kept)} 页", flush=True)
+    return kept
+
+
+def deployed(live, out):
+    f = out / "_snapshot.json"
+    if not f.exists():
+        return True
+    try:
+        with urllib.request.urlopen(urllib.request.Request(live.rstrip("/") + "/_snapshot.json", headers={"User-Agent": "Mozilla/5.0 blog-snapshot"}), timeout=30) as r:
+            return json.load(r) == json.loads(f.read_text())
+    except Exception:
+        return False
+
+
 def copy_extras(nxt, public, out):
     for f in ("sitemap.xml",):
         src = Path(public) / f
@@ -119,7 +162,9 @@ def main():
     ap.add_argument("--public", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--state", required=True); ap.add_argument("--full", action="store_true")
     ap.add_argument("--fresh-build", action="store_true", help="刚编译完，预渲染页就是最新的，全量时不用先 revalidate")
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--live", help="线上站点地址；上次没部署成功（线上 _snapshot.json 和留底不一致）时补部署")
+    ap.add_argument("--all", action="store_true", help="全量时连 30 天前的日报周报也重抓（改了样式时用）")
+    ap.add_argument("--workers", type=int, default=8)
     a = ap.parse_args()
     out, nxt, state_f = Path(a.out), Path(a.next), Path(a.state)
     build_id = (nxt / "BUILD_ID").read_text().strip()
@@ -144,10 +189,16 @@ def main():
 
     if full:
         print(f"全量：buildId {build_id}", flush=True)
+        prev = out.with_name(out.name + ".prev")
+        if prev.exists():
+            shutil.rmtree(prev)
         if out.exists():
-            shutil.rmtree(out)
+            out.rename(prev)
         out.mkdir(parents=True)
-        shutil.copytree(nxt / "static", out / "_next/static")
+        if prev.exists() and not a.all and (prev / "_next/static").exists():
+            # 沿用的旧页面引用旧编译的 JS，旧静态文件一起留着（文件名带哈希，不会冲突）
+            shutil.copytree(prev / "_next/static", out / "_next/static")
+        shutil.copytree(nxt / "static", out / "_next/static", dirs_exist_ok=True)
         shutil.copytree(Path(a.public), out, dirs_exist_ok=True)
         st, body, _ = S.get(a.base + "/__snapshot_404__")
         (out / "404.html").write_bytes(body)
@@ -161,6 +212,10 @@ def main():
                     h = h.rstrip("/") or "/"
                     paths.append(h if not pre or h.startswith(pre + "/") else pre + h)
         paths = list(dict.fromkeys(paths))
+        kept = keep_old_reports(prev, out, new, now) if prev.exists() and not a.all else set()
+        paths = [p for p in paths if p not in kept]
+        if prev.exists():
+            shutil.rmtree(prev)
         if not a.fresh_build:
             revalidate(a.base, paths, invalidate=False)
         crawl(a.base, out, build_id, paths, a.workers)
@@ -207,11 +262,15 @@ def main():
         for p in removed:
             remove_page(out, build_id, p)
         changed = bool(paths or removed)
+        if not changed and a.live and not deployed(a.live, out):
+            print("线上版本和留底不一致（上次部署没成功），补部署", flush=True)
+            changed = True
         if paths:
             revalidate(a.base, paths)
             crawl(a.base, out, build_id, paths, a.workers)
     if changed:
         copy_extras(nxt, a.public, out)
+        (out / "_snapshot.json").write_text(json.dumps({"version": int(now), "build": build_id}))
         (out / "_build_id").write_text(build_id)
         state_f.parent.mkdir(parents=True, exist_ok=True)
         state_f.write_text(json.dumps({"last_time": now}))
