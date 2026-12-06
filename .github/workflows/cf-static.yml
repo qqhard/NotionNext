@@ -109,7 +109,7 @@ jobs:
         id: snap
         run: >-
           python3 cf/incremental.py --base http://127.0.0.1:3100 --next .next --public public
-          --out cf-out --state cf-state/state.json --workers 8 --live https://recsys-blog.pages.dev
+          --out cf-out --state cf-state/state.json --workers 6 --live https://recsys-blog.pages.dev
           ${{ (github.event_name == 'push' || inputs.full || inputs.all) && '--full' || '' }}
           ${{ inputs.all && '--all' || '' }}
           ${{ steps.next-cache.outputs.cache-hit != 'true' && '--fresh-build' || '' }}

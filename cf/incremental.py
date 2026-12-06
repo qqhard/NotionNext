@@ -102,6 +102,21 @@ def crawl(base, out, build_id, paths, workers):
                 bad.append((st, path))
                 if st == 404:  # 分页多给的页、已删除的文章：去掉旧文件
                     remove_page(out, build_id, path)
+    retry = [p for st, p in bad if st == 0 or st >= 500]
+    if retry:  # 超时或服务端出错的，少开几路再试两遍
+        bad = [(st, p) for st, p in bad if not (st == 0 or st >= 500)]
+        for attempt in range(2):
+            again = []
+            with ThreadPoolExecutor(2) as ex:
+                for path, st, _ in ex.map(lambda p: S.fetch_page(base, out, build_id, p), retry):
+                    if st == 200:
+                        ok += 1
+                    else:
+                        again.append((st, path))
+            retry = [p for _, p in again]
+            if not retry:
+                break
+        bad += again if retry else []
     print(f"抓取 {ok} 页成功，{len(bad)} 页非 200：{[f'{s} {p}' for s, p in bad[:15]]}", flush=True)
     return ok
 
@@ -164,7 +179,7 @@ def main():
     ap.add_argument("--fresh-build", action="store_true", help="刚编译完，预渲染页就是最新的，全量时不用先 revalidate")
     ap.add_argument("--live", help="线上站点地址；上次没部署成功（线上 _snapshot.json 和留底不一致）时补部署")
     ap.add_argument("--all", action="store_true", help="全量时连 30 天前的日报周报也重抓（改了样式时用）")
-    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args()
     out, nxt, state_f = Path(a.out), Path(a.next), Path(a.state)
     build_id = (nxt / "BUILD_ID").read_text().strip()

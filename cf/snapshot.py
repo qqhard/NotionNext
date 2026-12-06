@@ -21,6 +21,8 @@ def get(url, data_req=False):
             return r.status, r.read(), r.headers.get("content-type", "")
     except urllib.error.HTTPError as e:
         return e.code, e.read(), e.headers.get("content-type", "")
+    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+        return 0, b"", ""  # 超时 / 连接断开：调用方重试
 
 
 def split_locale(path):
