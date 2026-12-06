@@ -168,9 +168,20 @@ const NotionComments = ({ postId }) => {
           level === 0 ? 'border-b' : 'border-l pl-3 sm:pl-4'
         }`}
       >
-        <div className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-900 text-sm font-semibold text-white dark:bg-gray-100 dark:text-gray-900'>
-          {getInitial(comment.author)}
-        </div>
+        {comment.isAuthor ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            alt={comment.author}
+            className='h-9 w-9 shrink-0 rounded-full object-cover'
+            height={36}
+            src='/avatar-author.jpg'
+            width={36}
+          />
+        ) : (
+          <div className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-900 text-sm font-semibold text-white dark:bg-gray-100 dark:text-gray-900'>
+            {getInitial(comment.author)}
+          </div>
+        )}
         <div className='min-w-0 flex-1'>
           <header className='flex flex-wrap items-center gap-2 text-sm'>
             <span className='font-medium text-gray-900 dark:text-gray-100'>
