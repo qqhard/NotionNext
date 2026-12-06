@@ -1,0 +1,118 @@
+# 博客静态站：编译 NotionNext → 本机 next start → 抓成静态文件 → 部署 Cloudflare Pages（recsys-blog）
+# 说明见 cf/README.md
+name: Cloudflare static site
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
+  schedule:
+    - cron: '7 * * * *'
+  repository_dispatch:
+    types: [blog-update]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 整站重抓
+        type: boolean
+        default: false
+
+concurrency:
+  group: cf-static
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  NOTION_NEXT_NOTION_CACHE_DIR: /tmp/notion-cache
+  NEXT_PUBLIC_THEME: next
+  NEXT_PUBLIC_COMMENT_NOTION_ENABLE: 'true'
+  NEXT_PUBLIC_ANALYTICS_GOOGLE_ID: G-GYYEEJB8NT
+  NEXT_PUBLIC_REVALIDATE_SECOND: '86400'
+  NEXT_PUBLIC_PAYWALL_ENABLE: 'true'
+
+jobs:
+  publish:
+    if: github.repository == 'qqhard/NotionNext'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - run: yarn install --frozen-lockfile
+
+      - name: 取编译留底
+        id: next-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .next
+          key: cf-next-${{ github.sha }}
+
+      - name: 编译
+        if: steps.next-cache.outputs.cache-hit != 'true'
+        run: yarn build && rm -rf .next/cache
+
+      - name: 存编译留底
+        if: steps.next-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .next
+          key: cf-next-${{ github.sha }}
+
+      - name: 取静态页留底
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            cf-out
+            cf-state
+          key: cf-out-${{ github.run_id }}
+          restore-keys: cf-out-
+
+      - name: 启动博客
+        run: |
+          TOKEN=$(openssl rand -hex 24)
+          echo "::add-mask::$TOKEN"
+          echo "REVALIDATION_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          REVALIDATION_TOKEN=$TOKEN nohup yarn start -p 3100 > /tmp/next.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf -o /dev/null http://127.0.0.1:3100/ && exit 0
+            sleep 2
+          done
+          tail -30 /tmp/next.log
+          exit 1
+
+      - name: 抓取
+        id: snap
+        run: >-
+          python3 cf/incremental.py --base http://127.0.0.1:3100 --next .next --public public
+          --out cf-out --state cf-state/state.json --workers 6
+          ${{ (github.event_name == 'push' || inputs.full) && '--full' || '' }}
+          ${{ steps.next-cache.outputs.cache-hit != 'true' && '--fresh-build' || '' }}
+
+      - name: 部署
+        if: steps.snap.outputs.changed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PUBLIC: ${{ vars.CF_PUBLIC }}
+        run: |
+          cp cf/static/_redirects cf/static/_routes.json cf-out/
+          if [ "$CF_PUBLIC" = "true" ]; then cp cf/static/_headers cf-out/_headers
+          else cat cf/static/_headers cf/static/_headers.noindex > cf-out/_headers; fi
+          npx --yes wrangler@3 pages deploy cf-out --project-name recsys-blog --branch main --commit-dirty=true
+
+      - name: 存静态页留底
+        if: steps.snap.outputs.changed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            cf-out
+            cf-state
+          key: cf-out-${{ github.run_id }}-${{ github.run_attempt }}

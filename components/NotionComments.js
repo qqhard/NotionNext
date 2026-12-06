@@ -61,7 +61,7 @@ const NotionComments = ({ postId }) => {
 
   const submitComment = async event => {
     event.preventDefault()
-    if (!content.trim() || !author.trim() || submitting) return
+    if (!content.trim() || !nickname.trim() || submitting) return
 
     setSubmitting(true)
     setError('')
@@ -246,22 +246,14 @@ const NotionComments = ({ postId }) => {
             tabIndex={-1}
             value={website}
           />
-          <div className='grid gap-2 sm:grid-cols-[1fr_1fr_auto]'>
+          <div className='grid gap-2 sm:grid-cols-[1fr_auto]'>
             <input
               className='min-w-0 rounded-md border border-gray-300 bg-transparent p-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600'
               maxLength={40}
               onChange={event => setNickname(event.target.value)}
-              placeholder='昵称'
-              value={nickname}
-            />
-            <input
-              className='min-w-0 rounded-md border border-gray-300 bg-transparent p-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600'
-              maxLength={254}
-              onChange={event => setAuthor(event.target.value)}
-              placeholder='邮箱，不会公开'
+              placeholder='你的名字'
               required
-              type='email'
-              value={author}
+              value={nickname}
             />
             <button
               type='submit'

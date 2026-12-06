@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""博客静态站更新（GitHub Actions 里跑，作者 2026-12-06 定：博客迁 Cloudflare Pages，增量静态）。
+
+前提：本机已 `next start` 起好博客（--base），REVALIDATION_TOKEN 环境变量与服务端一致。
+- 全量（--full，或留底缺失/编译换了）：整站重抓
+- 增量：比对留底里的归档数据和 Notion 最新数据（文章 lastEditedDate），只重抓改动的文章、
+  首页/分页/归档、改动文章所在的分类和标签页；北京时间跨天后的第一轮重抓近 14 天文章（日报周报到点解锁）；
+  菜单/公告/站点信息变了就整站重抓
+页面先调本机 /api/revalidate 重新生成（编译时预渲染的列表页是旧的），再抓成静态文件。
+有改动时向 $GITHUB_OUTPUT 写 changed=true；日志只打路径，不打正文。
+"""
+import argparse, datetime, hashlib, json, math, os, shutil, sys, time, urllib.parse, urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import snapshot as S  # noqa: E402
+
+BJT = datetime.timezone(datetime.timedelta(hours=8))
+LOCS = (("zh-CN", ""), ("en", "/en"))
+
+
+def post_json(url, body, token):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            return json.load(e)
+        except Exception:
+            return {"ok": False, "status": e.code}
+
+
+def revalidate(base, paths, invalidate=False):
+    """分批调 /api/revalidate；单次接口 45 秒预算，没做完的 remainingPaths 接着发。"""
+    token = os.environ["REVALIDATION_TOKEN"]
+    pending, first, failed = list(dict.fromkeys(paths)), True, []
+    while pending:
+        body = {"paths": pending[:500], "batchSize": 50}
+        if first and invalidate:
+            body["invalidateData"] = True
+        r = post_json(base + "/api/revalidate", body, token)
+        if "results" not in r:
+            raise SystemExit(f"revalidate 失败：{r.get('message') or r}")
+        failed += [x["path"] for x in r["results"] if not x.get("revalidated")]
+        pending = r.get("remainingPaths", []) + pending[500:]
+        first = False
+    if failed:
+        print(f"revalidate 未成功 {len(failed)} 个（多为已删除页面）：{failed[:10]}", flush=True)
+
+
+def load_archive(src):
+    return json.loads(src)["pageProps"]
+
+
+def site_sig(d):
+    keep = {k: d.get(k) for k in ("siteInfo", "notice", "customMenu", "customNav", "NOTION_CONFIG", "allLinkPages")}
+    return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def posts_of(d, pre):
+    out = {}
+    for p in d.get("posts") or []:
+        h = (p.get("href") or "").rstrip("/")
+        if not h.startswith("/") or h.startswith("http"):
+            continue
+        h = h if not pre or h.startswith(pre + "/") else pre + h
+        out[p["id"]] = {"href": h, "edited": p.get("lastEditedDate"), "date": p.get("publishDate"),
+                        "category": p.get("category") or "",
+                        "tags": [t.get("name") for t in p.get("tagItems") or [] if t.get("name")]}
+    return out
+
+
+def list_paths(d, pre, cats, tags, all_lists=False):
+    """首页、归档、全部 /page/N；只含指定分类和标签（all_lists 时全部）的分类页、标签页及其分页。"""
+    per = int((d.get("NOTION_CONFIG") or {}).get("POST_LIST_PER_PAGE") or 12)
+    paths = [pre or "/", f"{pre}/archive", f"{pre}/category", f"{pre}/tag"]
+    paths += [f"{pre}/page/{i}" for i in range(2, math.ceil(len(d.get("posts") or []) / per) + 2)]
+    for key, base, want in (("categoryOptions", "category", cats), ("tagOptions", "tag", tags)):
+        for o in d.get(key) or []:
+            if all_lists or o["name"] in want:
+                paths.append(f"{pre}/{base}/{o['name']}")
+                paths += [f"{pre}/{base}/{o['name']}/page/{i}" for i in range(1, math.ceil(int(o.get("count") or 0) / per) + 2)]
+    return paths
+
+
+def remove_page(out, build_id, path):
+    for f in (S.html_file(out, path), out / S.data_url(build_id, path).lstrip("/")):
+        if f.exists():
+            f.unlink()
+
+
+def crawl(base, out, build_id, paths, workers):
+    from concurrent.futures import ThreadPoolExecutor
+    ok, bad = 0, []
+    with ThreadPoolExecutor(workers) as ex:
+        for path, st, _ in ex.map(lambda p: S.fetch_page(base, out, build_id, p), paths):
+            if st == 200:
+                ok += 1
+            else:
+                bad.append((st, path))
+                if st == 404:  # 分页多给的页、已删除的文章：去掉旧文件
+                    remove_page(out, build_id, path)
+    print(f"抓取 {ok} 页成功，{len(bad)} 页非 200：{[f'{s} {p}' for s, p in bad[:15]]}", flush=True)
+    return ok
+
+
+def copy_extras(nxt, public, out):
+    for f in ("sitemap.xml",):
+        src = Path(public) / f
+        if src.exists():
+            shutil.copy2(src, out / f)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", required=True); ap.add_argument("--next", required=True)
+    ap.add_argument("--public", required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--state", required=True); ap.add_argument("--full", action="store_true")
+    ap.add_argument("--fresh-build", action="store_true", help="刚编译完，预渲染页就是最新的，全量时不用先 revalidate")
+    ap.add_argument("--workers", type=int, default=6)
+    a = ap.parse_args()
+    out, nxt, state_f = Path(a.out), Path(a.next), Path(a.state)
+    build_id = (nxt / "BUILD_ID").read_text().strip()
+    state = json.loads(state_f.read_text()) if state_f.exists() else {}
+    now = time.time()
+
+    full = a.full or not (out / "_build_id").exists() or (out / "_build_id").read_text().strip() != build_id
+    # 拿最新数据：先让归档页用 Notion 最新数据重新生成
+    revalidate(a.base, ["/archive", "/en/archive"], invalidate=True)
+    new, old = {}, {}
+    for loc, pre in LOCS:
+        st, body, _ = S.get(a.base + S.data_url(build_id, f"{pre}/archive"), data_req=True)
+        if st != 200:
+            raise SystemExit(f"取不到 {loc} 归档数据：{st}")
+        new[loc] = load_archive(body)
+        f = out / S.data_url(build_id, f"{pre}/archive").lstrip("/")
+        if not full and f.exists():
+            old[loc] = load_archive(f.read_text())
+    if not full and (len(old) < 2 or any(site_sig(old[l]) != site_sig(new[l]) for l, _ in LOCS)):
+        print("菜单/公告/站点信息有改动（或留底不全），整站重抓", flush=True)
+        full = True
+
+    if full:
+        print(f"全量：buildId {build_id}", flush=True)
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        shutil.copytree(nxt / "static", out / "_next/static")
+        shutil.copytree(Path(a.public), out, dirs_exist_ok=True)
+        st, body, _ = S.get(a.base + "/__snapshot_404__")
+        (out / "404.html").write_bytes(body)
+        paths = ["/", "/en", "/search", "/en/search"]
+        for loc, pre in LOCS:
+            paths += list_paths(new[loc], pre, set(), set(), all_lists=True)
+            paths += [p["href"] for p in posts_of(new[loc], pre).values()]
+            for it in (new[loc].get("allNavPages") or []) + (new[loc].get("customMenu") or []):
+                h = (it.get("href") or "") if isinstance(it, dict) else ""
+                if h.startswith("/") and not S.SKIP.match(h):
+                    h = h.rstrip("/") or "/"
+                    paths.append(h if not pre or h.startswith(pre + "/") else pre + h)
+        paths = list(dict.fromkeys(paths))
+        if not a.fresh_build:
+            revalidate(a.base, paths, invalidate=False)
+        crawl(a.base, out, build_id, paths, a.workers)
+        # 枚举漏掉的页面（菜单里的独立页面等）从已抓页面的链接补
+        seen = set(paths); extra = []
+        for f in out.rglob("*.html"):
+            for l in S.links(f.read_bytes(), urllib.parse.urlsplit(a.base).netloc):
+                if l not in seen:
+                    seen.add(l); extra.append(l)
+        if extra:
+            print(f"从链接补抓 {len(extra)} 页", flush=True)
+            if not a.fresh_build:
+                revalidate(a.base, extra)
+            crawl(a.base, out, build_id, extra, a.workers)
+        changed = True
+    else:
+        paths, removed = [], []
+        last = state.get("last_time", now)
+        crossed = datetime.datetime.fromtimestamp(last, BJT).date() != datetime.datetime.fromtimestamp(now, BJT).date()
+        for loc, pre in LOCS:
+            o, n = posts_of(old[loc], pre), posts_of(new[loc], pre)
+            cats, tags, hit = set(), set(), []
+            for pid in set(o) | set(n):
+                a_, b_ = o.get(pid), n.get(pid)
+                if a_ == b_:
+                    continue
+                if b_ and a_ and a_["edited"] == b_["edited"] and a_["href"] == b_["href"] and a_["category"] == b_["category"] and a_["tags"] == b_["tags"]:
+                    continue
+                for x in (a_, b_):
+                    if x:
+                        cats.add(x["category"]); tags.update(x["tags"])
+                if a_ and (not b_ or a_["href"] != b_["href"]):
+                    removed.append(a_["href"])
+                if b_:
+                    hit.append(b_["href"])
+            if crossed:  # 跨天：近 14 天的文章重抓（解锁、同系列免费往期列表会变）
+                for p in n.values():
+                    if p["date"] and p["date"] / 1000 > now - 14 * 86400:
+                        hit.append(p["href"]); cats.add(p["category"]); tags.update(p["tags"])
+            if hit or removed:
+                paths += list_paths(new[loc], pre, cats, tags) + hit
+            print(f"{loc}：改动/新增 {len(set(hit))} 篇，删除/改名 {len([r for r in removed if r.startswith(pre + '/') or not pre])} 篇，跨天={crossed}", flush=True)
+        paths = [p for p in dict.fromkeys(paths) if p not in set(removed)]
+        for p in removed:
+            remove_page(out, build_id, p)
+        changed = bool(paths or removed)
+        if paths:
+            revalidate(a.base, paths)
+            crawl(a.base, out, build_id, paths, a.workers)
+    if changed:
+        copy_extras(nxt, a.public, out)
+        (out / "_build_id").write_text(build_id)
+        state_f.parent.mkdir(parents=True, exist_ok=True)
+        state_f.write_text(json.dumps({"last_time": now}))
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as g:
+            g.write(f"changed={'true' if changed else 'false'}\n")
+    print("有改动，需要部署" if changed else "没有改动", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -74,3 +74,7 @@ webpack-internal:/
 
 # Local Cloudflare Worker route configuration
 /cloudflare/notion-image-proxy/wrangler.toml
+
+# Cloudflare 静态站（.github/workflows/cf-static.yml）
+/cf-out/
+/cf-state/
