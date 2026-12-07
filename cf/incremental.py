@@ -144,6 +144,8 @@ def keep_old_reports(prev, out, new, now):
             files = [S.html_file(prev, p["href"]), prev / S.data_url(old_bid, p["href"]).lstrip("/")]
             if not all(x.exists() for x in files):
                 continue
+            if b"notion.so/image/" in files[0].read_bytes():  # 图片本地化之前的旧页面，重抓
+                continue
             for x in files:
                 dst = out / x.relative_to(prev)
                 dst.parent.mkdir(parents=True, exist_ok=True)
@@ -172,6 +174,19 @@ def copy_extras(nxt, public, out):
 
 
 NIMG = re.compile(rb"/nimg/[0-9a-f]{14}(?:\.[a-z]{2,4})?")
+
+
+def notion_image_pages(out):
+    """留底里还直接引用 notion.so/image 的页面（图片本地化之前抓的）：Notion 库不公开后这些图读者打不开，要重抓。"""
+    res = []
+    for f in out.rglob("*.html"):
+        rel = f.relative_to(out).as_posix()
+        if rel.startswith("_next/") or rel == "404.html":
+            continue
+        if b"notion.so/image/" in f.read_bytes():
+            p = "/" + rel[:-5]
+            res.append("/" if p == "/index" else ("/en" if p == "/en/index" else p))
+    return res
 
 
 def localize_images(nxt, out, prune=False):
@@ -342,6 +357,10 @@ def main():
             if hit or removed:
                 paths += list_paths(new[loc], pre, cats, tags) + hit
             print(f"{loc}：改动/新增 {len(set(hit))} 篇，删除/改名 {len([r for r in removed if r.startswith(pre + '/') or not pre])} 篇，跨天={crossed}", flush=True)
+        stale = notion_image_pages(out)
+        if stale:
+            print(f"还引用 Notion 图片代理的旧页面 {len(stale)} 页，重抓", flush=True)
+            paths += stale
         paths = [p for p in dict.fromkeys(paths) if p not in set(removed)]
         for p in removed:
             remove_page(out, build_id, p)
