@@ -177,6 +177,19 @@ def write_global(out, new):
     return changed
 
 
+def check_complete(out, new):
+    """Notion 限流（429）时 NotionNext 会拿不全数据照样出页面：文章少一大截、菜单缺项。
+    这样的数据一旦发布，增量会把「消失」的文章删掉，/_global 也会让全站侧边栏跟着错。文章数比留底少 10% 以上就中止，下一轮再试。"""
+    for loc, _ in LOCS:
+        olds = sorted(out.glob(f"_next/data/*/{loc}/archive.json"), key=lambda f: f.stat().st_mtime)
+        if not olds:
+            continue
+        before = len(load_archive(olds[-1].read_text()).get("posts") or [])
+        now_n = len(new[loc].get("posts") or [])
+        if before >= 20 and now_n < before * 0.9:
+            raise SystemExit(f"{loc} 文章数 {now_n}，留底里是 {before}：Notion 数据不全（多半是限流），本轮不更新")
+
+
 def deployed(live, out):
     f = out / "_snapshot.json"
     if not f.exists():
@@ -304,6 +317,7 @@ def main():
         f = out / S.data_url(build_id, f"{pre}/archive").lstrip("/")
         if not full and f.exists():
             old[loc] = load_archive(f.read_text())
+    check_complete(out, new)
     if not full and (len(old) < 2 or any(site_sig(old[l]) != site_sig(new[l]) for l, _ in LOCS)):
         print("菜单/公告/站点信息有改动（或留底不全），整站重抓", flush=True)
         full = True
