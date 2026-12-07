@@ -69,10 +69,17 @@ jobs:
       - name: 检查 Notion 访客登录态
         run: |
           test -n "$NOTION_TOKEN_V2" || { echo "::error::缺 NOTION_TOKEN_V2 密钥"; exit 1; }
-          r=$(curl -s -X POST https://www.notion.so/api/v3/loadUserContent -H 'Content-Type: application/json' \
+          code=$(curl -s -o /tmp/uc.json -w '%{http_code}' -X POST https://www.notion.so/api/v3/loadUserContent \
+            -H 'Content-Type: application/json' -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' \
             -H "Cookie: token_v2=$NOTION_TOKEN_V2; notion_user_id=$NOTION_ACTIVE_USER" \
             -H "x-notion-active-user-header: $NOTION_ACTIVE_USER" -d '{}')
-          echo "$r" | grep -q '"notion_user"' || { echo "::error::博客 Notion 访客账号登录态失效，重新登录访客账号后更新 GitHub 密钥 NOTION_TOKEN_V2"; exit 1; }
+          echo "loadUserContent HTTP $code，返回 $(wc -c < /tmp/uc.json) 字节"
+          if grep -q '"notion_user"' /tmp/uc.json; then echo 登录态有效; exit 0; fi
+          # 只有明确未登录（401 / 返回里没有用户）才拦；网络或风控问题只警告，交给后面的编译去暴露
+          if [ "$code" = 401 ] || { [ "$code" = 200 ] && ! grep -q '"notion_user"' /tmp/uc.json; }; then
+            echo "::error::博客 Notion 访客账号登录态失效，重新登录访客账号后更新 GitHub 密钥 NOTION_TOKEN_V2"; exit 1
+          fi
+          echo "::warning::检查不了 Notion 访客登录态（HTTP $code），继续编译"
 
       - run: yarn install --frozen-lockfile
 
