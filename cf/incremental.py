@@ -171,6 +171,73 @@ def copy_extras(nxt, public, out):
             shutil.copy2(src, out / f)
 
 
+NIMG = re.compile(rb"/nimg/[0-9a-f]{14}(?:\.[a-z]{2,4})?")
+
+
+def localize_images(nxt, out, prune=False):
+    """页面里的 /nimg/<哈希> 图片（lib/db/notion/localImage.js 生成）按清单带访客 token 从 Notion 下载到本站。
+    博客 Notion 库不公开后，notion.so/image 要登录才能读，读者只能看本站这份。prune：删掉没有页面再引用的图片。"""
+    man = {}
+    f = nxt / "nimg-manifest.tsv"
+    if f.exists():
+        for line in f.read_text().splitlines():
+            k, _, u = line.partition("\t")
+            if u:
+                man[k] = u
+    refs = set()
+    for p in list(out.rglob("*.html")) + list((out / "_next/data").rglob("*.json")):
+        refs.update(m.decode() for m in NIMG.findall(p.read_bytes()))
+    d = out / "nimg"
+    d.mkdir(exist_ok=True)
+    todo = [r for r in refs if not (out / r.lstrip("/")).exists()]
+    token, user = os.environ.get("NOTION_TOKEN_V2", ""), os.environ.get("NOTION_ACTIVE_USER", "")
+    hdr = {"User-Agent": "Mozilla/5.0 blog-snapshot"}
+    if token:
+        hdr["Cookie"] = f"token_v2={token}" + (f"; notion_user_id={user}" if user else "")
+    if user:
+        hdr["x-notion-active-user-header"] = user
+
+    def fetch(r):
+        u = man.get(r)
+        if not u:
+            return r, "清单里没有"
+        for _ in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers=hdr), timeout=60) as resp:
+                    body = resp.read()
+                ct = resp.headers.get("content-type", "")
+                if not (ct.startswith("image/") or ct.startswith("application/octet-stream")) or not body:
+                    return r, f"不是图片 {ct}"
+                tmp = out / (r.lstrip("/") + ".part")
+                tmp.write_bytes(body)
+                tmp.rename(out / r.lstrip("/"))
+                return r, None
+            except urllib.error.HTTPError as e:
+                if e.code < 500:
+                    return r, f"HTTP {e.code}"
+            except Exception as e:  # noqa: BLE001
+                err = type(e).__name__
+            time.sleep(2)
+        return r, "重试三次失败"
+
+    from concurrent.futures import ThreadPoolExecutor
+    bad = []
+    with ThreadPoolExecutor(6) as ex:
+        for r, err in ex.map(fetch, todo):
+            if err:
+                bad.append((r, err))
+    removed = 0
+    if prune:
+        for x in d.iterdir():
+            if "/nimg/" + x.name not in refs:
+                x.unlink(); removed += 1
+    print(f"图片：页面引用 {len(refs)} 张，新下载 {len(todo) - len(bad)} 张，失败 {len(bad)} 张"
+          f"{'，清掉不再引用的 ' + str(removed) + ' 张' if prune else ''}：{bad[:10]}", flush=True)
+    if bad and os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as g:
+            g.write(f"图片下载失败 {len(bad)} 张：{bad[:20]}\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True); ap.add_argument("--next", required=True)
@@ -214,6 +281,8 @@ def main():
             # 沿用的旧页面引用旧编译的 JS，旧静态文件一起留着（文件名带哈希，不会冲突）
             shutil.copytree(prev / "_next/static", out / "_next/static")
         shutil.copytree(nxt / "static", out / "_next/static", dirs_exist_ok=True)
+        if prev.exists() and (prev / "nimg").exists():  # 已下载的图片沿用（文件名是地址哈希），最后清掉不再引用的
+            shutil.copytree(prev / "nimg", out / "nimg")
         shutil.copytree(Path(a.public), out, dirs_exist_ok=True)
         st, body, _ = S.get(a.base + "/__snapshot_404__")
         (out / "404.html").write_bytes(body)
@@ -284,6 +353,7 @@ def main():
             revalidate(a.base, paths)
             crawl(a.base, out, build_id, paths, a.workers)
     if changed:
+        localize_images(nxt, out, prune=full)
         copy_extras(nxt, a.public, out)
         (out / "_snapshot.json").write_text(json.dumps({"version": int(now), "build": build_id}))
         (out / "_build_id").write_text(build_id)

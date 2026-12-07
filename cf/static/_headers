@@ -6,3 +6,5 @@ https://:version.:project.pages.dev/*
   Cache-Control: public, max-age=31536000, immutable
 /vendor/*
   Cache-Control: public, max-age=31536000, immutable
+/nimg/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -54,6 +54,10 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    env:
+      # 博客 Notion 库不公开（2026-12 起）：编译、next start、下载图片都用只读访客账号的登录态
+      NOTION_TOKEN_V2: ${{ secrets.NOTION_TOKEN_V2 }}
+      NOTION_ACTIVE_USER: ${{ secrets.NOTION_ACTIVE_USER }}
     steps:
       - uses: actions/checkout@v7
 
