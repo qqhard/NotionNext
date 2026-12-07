@@ -66,6 +66,14 @@ jobs:
           node-version-file: .nvmrc
           cache: yarn
 
+      - name: 检查 Notion 访客登录态
+        run: |
+          test -n "$NOTION_TOKEN_V2" || { echo "::error::缺 NOTION_TOKEN_V2 密钥"; exit 1; }
+          r=$(curl -s -X POST https://www.notion.so/api/v3/loadUserContent -H 'Content-Type: application/json' \
+            -H "Cookie: token_v2=$NOTION_TOKEN_V2; notion_user_id=$NOTION_ACTIVE_USER" \
+            -H "x-notion-active-user-header: $NOTION_ACTIVE_USER" -d '{}')
+          echo "$r" | grep -q '"notion_user"' || { echo "::error::博客 Notion 访客账号登录态失效，重新登录访客账号后更新 GitHub 密钥 NOTION_TOKEN_V2"; exit 1; }
+
       - run: yarn install --frozen-lockfile
 
       - name: 读编译配置
