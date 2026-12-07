@@ -8,6 +8,7 @@ import '@/styles/notion.css' //  重写部分notion样式
 
 import useAdjustStyle from '@/hooks/useAdjustStyle'
 import { GlobalContextProvider } from '@/lib/global'
+import { useFreshGlobalProps } from '@/lib/cf/useFreshGlobalProps'
 import { getBaseLayoutByTheme } from '@/themes/theme'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useMemo } from 'react'
@@ -38,7 +39,9 @@ const AppErrorBoundary = ErrorHandler.createErrorBoundary(
  * @param {*} param0
  * @returns
  */
-const MyApp = ({ Component, pageProps }) => {
+const MyApp = ({ Component, pageProps: rawPageProps }) => {
+  // 静态站：菜单、公告、最新发布等全站公共部分挂载后换成最新版（见 lib/cf/useFreshGlobalProps.js）
+  const pageProps = useFreshGlobalProps(rawPageProps)
   // 一些可能出现 bug 的样式，可以统一放入该钩子进行调整
   useAdjustStyle()
 

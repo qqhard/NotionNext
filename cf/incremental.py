@@ -55,7 +55,8 @@ def load_archive(src):
 
 
 def site_sig(d):
-    keep = {k: d.get(k) for k in ("siteInfo", "notice", "customMenu", "customNav", "NOTION_CONFIG", "allLinkPages")}
+    # 菜单、公告不在这里：它们走 /_global/<locale>.json（write_global），改了不用整站重抓
+    keep = {k: d.get(k) for k in ("siteInfo", "NOTION_CONFIG", "allLinkPages")}
     return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -153,6 +154,27 @@ def keep_old_reports(prev, out, new, now):
             kept.add(p["href"])
     print(f"沿用上一版的旧日报周报 {len(kept)} 页", flush=True)
     return kept
+
+
+GLOBAL_KEYS = ("customMenu", "customNav", "notice", "latestPosts", "categoryOptions", "tagOptions")
+
+
+def write_global(out, new):
+    """全站公共部分写到 /_global/<locale>.json，页面挂载后读它换成最新版（lib/cf/useFreshGlobalProps.js）。
+    返回内容有没有变。"""
+    changed = False
+    for loc, _ in LOCS:
+        d = new[loc]
+        g = {k: d.get(k) for k in GLOBAL_KEYS}
+        g["sitePostCount"] = d.get("postCount")
+        body = json.dumps(g, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        f = out / "_global" / f"{loc}.json"
+        if f.exists() and f.read_text() == body:
+            continue
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(body)
+        changed = True
+    return changed
 
 
 def deployed(live, out):
@@ -331,6 +353,7 @@ def main():
             if not a.fresh_build:
                 revalidate(a.base, extra)
             crawl(a.base, out, build_id, extra, a.workers)
+        write_global(out, new)
         changed = True
     else:
         paths, removed = [], []
@@ -366,7 +389,10 @@ def main():
         paths = [p for p in dict.fromkeys(paths) if p not in set(removed)]
         for p in removed:
             remove_page(out, build_id, p)
-        changed = bool(paths or removed)
+        g_changed = write_global(out, new)
+        if g_changed:
+            print("菜单/公告/最新发布/分类标签有变化，更新 /_global", flush=True)
+        changed = bool(paths or removed or g_changed)
         if not changed and a.live and not deployed(a.live, out):
             print("线上版本和留底不一致（上次部署没成功），补部署", flush=True)
             changed = True

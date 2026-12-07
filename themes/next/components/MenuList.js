@@ -5,7 +5,8 @@ import { MenuItemCollapse } from './MenuItemCollapse'
 import { MenuItemDrop } from './MenuItemDrop'
 
 export const MenuList = props => {
-  const { postCount, customNav, customMenu } = props
+  const { customNav, customMenu } = props
+  const postCount = props.sitePostCount ?? props.postCount
   const { locale } = useGlobal()
   const archiveSlot = (
     <div className='bg-gray-300 dark:bg-gray-500 rounded-md text-gray-50 px-1 text-xs'>

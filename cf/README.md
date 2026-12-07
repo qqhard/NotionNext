@@ -7,7 +7,8 @@
   - 推送 main：重新编译 + 整站重抓（约 25 分钟）
   - 每小时第 7 分钟、或 n8n 发完日报周报后 `repository_dispatch`（type `blog-update`）：增量，没有改动约 2 分钟结束
   - 手动 `workflow_dispatch`：勾 full 整站重抓（30 天前的日报周报沿用上一版页面，作者 2026-12-06 提的加速）；勾 all 连旧日报周报也重抓（改了样式时用）
-- `cf/incremental.py`：比对留底里的归档数据和 Notion 最新数据（文章 lastEditedDate），只重抓改动的文章、首页 / 分页 / 归档、相关分类和标签页；北京时间跨天后的第一轮重抓近 14 天文章（付费锁定到点解锁）；菜单 / 公告 / 站点信息变了就整站重抓
+- `cf/incremental.py`：比对留底里的归档数据和 Notion 最新数据（文章 lastEditedDate），只重抓改动的文章、首页 / 分页 / 归档、相关分类和标签页；北京时间跨天后的第一轮重抓近 14 天文章（付费锁定到点解锁）；站点信息、链接映射、Notion 配置变了才整站重抓
+- 全站公共部分（菜单、公告、最新发布、分类标签、文章总数）每轮写到 `/_global/<locale>.json`，页面挂载后读它换成最新版（`lib/cf/useFreshGlobalProps.js`，开关 `NEXT_PUBLIC_FRESH_GLOBAL`），改菜单、发新文章不用整站重抓；页面 HTML 里自带的那份要等下次整站重抓才更新（只影响不跑 JS 的爬虫）
 - `cf/snapshot.py`：抓取工具函数
 - `cf/static/`：`_headers`（只给 *.pages.dev 加 noindex，正式域名 blog.recsys-frontier.com 正常收录）、`_redirects`、`_routes.json`；只改这些时 workflow_dispatch 勾 redeploy
 - `functions/api/notion-comments.js`：评论接口（Pages Function），评论存 Notion 数据库；`NOTION_TOKEN`、`COMMENTS_DB` 和限频用的 D1 绑定 `RL` 配在 Pages 项目里，不在仓库
