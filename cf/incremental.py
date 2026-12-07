@@ -202,6 +202,8 @@ def localize_images(nxt, out, prune=False):
     refs = set()
     for p in list(out.rglob("*.html")) + list((out / "_next/data").rglob("*.json")):
         refs.update(m.decode() for m in NIMG.findall(p.read_bytes()))
+    # 正文图片的本站地址多在浏览器端才算出来，页面文件里不一定有：清单里的全部下载
+    refs |= set(man)
     d = out / "nimg"
     d.mkdir(exist_ok=True)
     todo = [r for r in refs if not (out / r.lstrip("/")).exists()]
@@ -246,7 +248,7 @@ def localize_images(nxt, out, prune=False):
         for x in d.iterdir():
             if "/nimg/" + x.name not in refs:
                 x.unlink(); removed += 1
-    print(f"图片：页面引用 {len(refs)} 张，新下载 {len(todo) - len(bad)} 张，失败 {len(bad)} 张"
+    print(f"图片：页面引用和清单共 {len(refs)} 张，新下载 {len(todo) - len(bad)} 张，失败 {len(bad)} 张"
           f"{'，清掉不再引用的 ' + str(removed) + ' 张' if prune else ''}：{bad[:10]}", flush=True)
     if bad and os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as g:
