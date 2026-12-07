@@ -84,7 +84,8 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .next
-          key: cf-next-${{ hashFiles('cf/build.env', 'package.json', 'yarn.lock', 'patches/**', 'next.config.js', 'blog.config.js', '*.config.js', 'conf/**', 'components/**', 'lib/**', 'pages/**', 'themes/**', 'styles/**', 'hooks/**', 'public/**', 'types/**') }}
+          # 2026-12-07：存时沿用读时算的名字。编译会改写 public/ 下的生成文件，存时重算哈希会和读时对不上，导致每轮都读不到缓存、整站重抓
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
 
       - name: 取静态页留底
         uses: actions/cache/restore@v6
