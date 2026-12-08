@@ -17,6 +17,7 @@ import snapshot as S  # noqa: E402
 
 BJT = datetime.timezone(datetime.timedelta(hours=8))
 LOCS = (("zh-CN", ""), ("en", "/en"))
+NOINDEX_TAGS = {"日报", "周报", "Daily", "Weekly"}
 
 
 def post_json(url, body, token):
@@ -213,6 +214,8 @@ def write_sitemap(out, new):
         for path in (pre or "/", f"{pre}/archive", f"{pre}/category", f"{pre}/tag"):
             urls[link + (path if path != "/" else "")] = today
         for p in posts_of(d, pre).values():
+            if NOINDEX_TAGS & set(p["tags"]):  # 日报周报页面是 noindex，不进站点地图（与 lib/utils/noindex.js 一致）
+                continue
             day = (p["edited"] or "")[:10]
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
                 day = today
