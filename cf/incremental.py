@@ -41,7 +41,14 @@ def revalidate(base, paths, invalidate=False):
         body = {"paths": pending[:500], "batchSize": 50}
         if first and invalidate:
             body["invalidateData"] = True
-        r = post_json(base + "/api/revalidate", body, token)
+        try:
+            r = post_json(base + "/api/revalidate", body, token)
+        except (TimeoutError, urllib.error.URLError) as e:
+            # 接口卡住（某页渲染不回来）时不让整轮失败：没刷新的页面照常抓，最多是旧一点
+            print(f"revalidate 超时，跳过这批 {len(pending[:500])} 个：{e}", flush=True)
+            pending = pending[500:]
+            first = False
+            continue
         if "results" not in r:
             raise SystemExit(f"revalidate 失败：{r.get('message') or r}")
         failed += [x["path"] for x in r["results"] if not x.get("revalidated")]
