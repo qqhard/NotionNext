@@ -17,3 +17,7 @@
 - 图片：`NEXT_PUBLIC_IMAGE_LOCALIZE=true` 时 Notion 图片地址换成本站 `/nimg/<哈希>`（`lib/db/notion/localImage.js`），服务端把对应的 Notion 原地址记进 `.next/nimg-manifest.tsv`，抓完页面后 `incremental.py` 带访客 token 下载缺的图片，全量时清掉不再引用的
 
 付费文章的全文只在构建机内存里出现；抓下来的页面只有预览，留底缓存（`cf-out`、`.next` 去掉 `.next/cache`）里也没有全文。日志只打路径。
+
+## 跳转（_redirects）
+
+线上 `_redirects` 由 `incremental.py` 的 `write_redirects` 生成：`cf/static/_redirects` 原有规则 + `cf/static/gone-redirects.tsv`（Google 收录过、后来下线的地址：旧日报跳当周周报，没有周报跳报告分类；旧分类跳新分类）+ 英文文章少了 `/en` 的地址。来源地址如今又有页面就不跳，目标文章没了就丢掉这条。Pages 静态跳转上限 2000 条。

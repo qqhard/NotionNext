@@ -227,6 +227,35 @@ def write_sitemap(out, new):
     return True
 
 
+def write_redirects(out, new):
+    """_redirects = cf/static/_redirects + 下线页面跳转（cf/static/gone-redirects.tsv：Google 收录过、现在 404 的地址，
+    旧日报跳当周周报、旧分类跳新分类）+ 英文文章少了 /en 的地址。来源地址如今又有页面就不跳，目标没了就不要这条。"""
+    here = Path(__file__).parent
+    live = set()
+    for loc, pre in LOCS:
+        live.update(urllib.parse.quote(p["href"]) for p in posts_of(new[loc], pre).values())
+    lines = [l for l in (here / "static" / "_redirects").read_text().splitlines() if l.strip()]
+    srcs = {l.split()[0] for l in lines}
+    def ok_target(t):
+        return t in live or not t.split("?")[0].removeprefix("/en").startswith("/article/")
+    for l in (here / "static" / "gone-redirects.tsv").read_text().splitlines():
+        a, b = l.split("\t")
+        if a not in live and a not in srcs and ok_target(b):
+            lines.append(f"{a} {b} 301"); srcs.add(a)
+    for h in sorted(live):
+        if h.startswith("/en/article/"):
+            a = h[3:]
+            if a not in live and a not in srcs:
+                lines.append(f"{a} {h} 301"); srcs.add(a)
+    txt = "\n".join(lines) + "\n"
+    f = out / "_redirects"
+    if f.exists() and f.read_text() == txt:
+        return False
+    f.write_text(txt)
+    print(f"跳转规则更新，{len(lines)} 条", flush=True)
+    return True
+
+
 NIMG = re.compile(rb"/nimg/[0-9a-f]{14}(?:\.[a-z]{2,4})?")
 
 
@@ -428,6 +457,8 @@ def main():
         changed = bool(paths or removed or g_changed)
         if write_sitemap(out, new):
             changed = True
+        if write_redirects(out, new):
+            changed = True
         if not changed and a.live and not deployed(a.live, out):
             print("线上版本和留底不一致（上次部署没成功），补部署", flush=True)
             changed = True
@@ -437,6 +468,7 @@ def main():
     if changed:
         localize_images(nxt, out, prune=full)
         write_sitemap(out, new)
+        write_redirects(out, new)
         (out / "_snapshot.json").write_text(json.dumps({"version": int(now), "build": build_id}))
         (out / "_build_id").write_text(build_id)
         state_f.parent.mkdir(parents=True, exist_ok=True)
