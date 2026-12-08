@@ -24,6 +24,10 @@ on:
         description: 没有改动也重新部署一次（改了 cf/static 里的配置时用）
         type: boolean
         default: false
+      allow_shrink:
+        description: 文章数比上次少 10% 以上也继续（有意批量下线文章时用）
+        type: boolean
+        default: false
       check:
         description: 只检查 Cloudflare 令牌能否部署
         type: boolean
@@ -135,6 +139,7 @@ jobs:
           --out cf-out --state cf-state/state.json --workers 6 --live https://blog.recsys-frontier.com
           ${{ (github.event_name == 'push' || inputs.full || inputs.all) && '--full' || '' }}
           ${{ inputs.all && '--all' || '' }}
+          ${{ inputs.allow_shrink && '--allow-shrink' || '' }}
           ${{ steps.next-cache.outputs.cache-hit != 'true' && '--fresh-build' || '' }}
 
       - name: 存静态页留底
