@@ -107,7 +107,7 @@ export default function ArticleDetail(props) {
             {/* 分享 */}
             <ShareBar post={post} />
 
-            {/* 英文站原创文章：订阅卡 */}
+            {/* 订阅横条：挂载后移到正文 50% 处，正文太短时留在这里 */}
             <SubstackSubscribe post={post} />
 
             {/* 版权声明 */}
