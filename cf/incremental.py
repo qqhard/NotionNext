@@ -349,7 +349,7 @@ def main():
     ap.add_argument("--fresh-build", action="store_true", help="刚编译完，预渲染页就是最新的，全量时不用先 revalidate")
     ap.add_argument("--live", help="线上站点地址；上次没部署成功（线上 _snapshot.json 和留底不一致）时补部署")
     ap.add_argument("--all", action="store_true", help="全量时连 30 天前的日报周报也重抓（改了样式时用）")
-    ap.add_argument("--allow-shrink", action="store_true", help="文章数比留底少 10% 以上也继续（有意批量下线时）")
+    ap.add_argument("--allow-shrink", action="store_true", help="文章数比留底少一成以上也继续（有意批量下线时）")
     ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args()
     out, nxt, state_f = Path(a.out), Path(a.next), Path(a.state)
