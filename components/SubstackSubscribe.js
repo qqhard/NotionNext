@@ -7,11 +7,11 @@ const REPORT_CATEGORIES = ['AI Tech Report', 'Rec Tech Report', 'AI技术报告'
 
 const COPY = {
   en: {
-    post: ['Get new essays by email', 'Recsys Frontier: how recommender systems scale, from models to infra. Written by a 10-year RecSys engineer.', 'Subscribe on Substack', 'Free. Unsubscribe anytime.'],
+    post: ['Get new essays by email', 'Recsys Frontier: how recommender systems scale, from models to infra.', 'Subscribe on Substack', 'Free. Unsubscribe anytime.'],
     report: ['Get every issue by email', 'Recsys Frontier daily and weekly briefings on recommender systems and AI. Paid subscribers read each new issue the day it comes out.', 'Subscribe on Substack', 'Free to subscribe. Unsubscribe anytime.']
   },
   zh: {
-    post: ['订阅，新文章第一时间送到邮箱', 'Recsys Frontier：推荐系统怎么 Scale，从模型到 Infra。十年推荐算法工程师九老师主笔。', '在 Substack 订阅', '免费订阅，随时退订'],
+    post: ['订阅，新文章第一时间送到邮箱', 'Recsys Frontier：推荐系统怎么 Scale，从模型到 Infra。', '在 Substack 订阅', '免费订阅，随时退订'],
     report: ['订阅日报周报，每期送到邮箱', '推荐系统与 AI 的每日动态、每周解读。付费订阅当天就能读到新一期。', '在 Substack 订阅', '免费订阅，随时退订']
   }
 }
