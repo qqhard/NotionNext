@@ -86,6 +86,7 @@ export default function SubstackSubscribe({ post }) {
       if (anchor) {
         holder = document.createElement('div')
         holder.className = 'ss-cta-slot'
+        holder.style.width = '100%'
         main.insertBefore(holder, anchor)
         // 作者用空行分节，卡片顶替相邻空行，免得上下留白过大
         for (const el of [holder.previousElementSibling, holder.nextElementSibling]) {
