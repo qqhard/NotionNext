@@ -218,9 +218,13 @@ def write_sitemap(out, new):
                 day = today
             urls[link + urllib.parse.quote(p["href"])] = day
     body = "".join(f"<url><loc>{escape(u)}</loc><lastmod>{m}</lastmod></url>\n" for u, m in urls.items())
-    (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
-                                     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n")
-    print(f"站点地图 {len(urls)} 条", flush=True)
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n"
+    f = out / "sitemap.xml"
+    if f.exists() and f.read_text() == xml:
+        return False
+    f.write_text(xml)
+    print(f"站点地图更新，{len(urls)} 条", flush=True)
+    return True
 
 
 NIMG = re.compile(rb"/nimg/[0-9a-f]{14}(?:\.[a-z]{2,4})?")
@@ -422,6 +426,8 @@ def main():
         if g_changed:
             print("菜单/公告/最新发布/分类标签有变化，更新 /_global", flush=True)
         changed = bool(paths or removed or g_changed)
+        if write_sitemap(out, new):
+            changed = True
         if not changed and a.live and not deployed(a.live, out):
             print("线上版本和留底不一致（上次部署没成功），补部署", flush=True)
             changed = True
