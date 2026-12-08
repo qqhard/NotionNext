@@ -201,11 +201,26 @@ def deployed(live, out):
         return False
 
 
-def copy_extras(nxt, public, out):
-    for f in ("sitemap.xml",):
-        src = Path(public) / f
-        if src.exists():
-            shutil.copy2(src, out / f)
+def write_sitemap(out, new):
+    """站点地图按中英文归档数据生成。NotionNext 自己写的 public/sitemap.xml 被最后渲染的英文首页覆盖，
+    只剩英文文章且少了 /en 前缀（全是 404），中文文章一篇没有，所以不用它。"""
+    from xml.sax.saxutils import escape
+    urls = {}
+    for loc, pre in LOCS:
+        d = new[loc]
+        link = ((d.get("siteInfo") or {}).get("link") or "https://blog.recsys-frontier.com").rstrip("/")
+        today = datetime.date.today().isoformat()
+        for path in (pre or "/", f"{pre}/archive", f"{pre}/category", f"{pre}/tag"):
+            urls[link + (path if path != "/" else "")] = today
+        for p in posts_of(d, pre).values():
+            day = (p["edited"] or "")[:10]
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+                day = today
+            urls[link + urllib.parse.quote(p["href"])] = day
+    body = "".join(f"<url><loc>{escape(u)}</loc><lastmod>{m}</lastmod></url>\n" for u, m in urls.items())
+    (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+                                     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n")
+    print(f"站点地图 {len(urls)} 条", flush=True)
 
 
 NIMG = re.compile(rb"/nimg/[0-9a-f]{14}(?:\.[a-z]{2,4})?")
@@ -415,7 +430,7 @@ def main():
             crawl(a.base, out, build_id, paths, a.workers)
     if changed:
         localize_images(nxt, out, prune=full)
-        copy_extras(nxt, a.public, out)
+        write_sitemap(out, new)
         (out / "_snapshot.json").write_text(json.dumps({"version": int(now), "build": build_id}))
         (out / "_build_id").write_text(build_id)
         state_f.parent.mkdir(parents=True, exist_ok=True)
