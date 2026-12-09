@@ -24,6 +24,10 @@ on:
         description: 没有改动也重新部署一次（改了 cf/static 里的配置时用）
         type: boolean
         default: false
+      allow_shrink:
+        description: 文章数比上次少 10% 以上也继续（有意批量下线文章时用）
+        type: boolean
+        default: false
       check:
         description: 只检查 Cloudflare 令牌能否部署
         type: boolean
@@ -93,6 +97,10 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    env:
+      # 博客 Notion 库不公开（2026-12 起）：编译、next start、下载图片都用只读访客账号的登录态
+      NOTION_TOKEN_V2: ${{ secrets.NOTION_TOKEN_V2 }}
+      NOTION_ACTIVE_USER: ${{ secrets.NOTION_ACTIVE_USER }}
     steps:
       - uses: actions/checkout@v7
 
@@ -100,6 +108,21 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: yarn
+
+      - name: 检查 Notion 访客登录态
+        run: |
+          test -n "$NOTION_TOKEN_V2" || { echo "::error::缺 NOTION_TOKEN_V2 密钥"; exit 1; }
+          code=$(curl -s -o /tmp/uc.json -w '%{http_code}' -X POST https://www.notion.so/api/v3/loadUserContent \
+            -H 'Content-Type: application/json' -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' \
+            -H "Cookie: token_v2=$NOTION_TOKEN_V2; notion_user_id=$NOTION_ACTIVE_USER" \
+            -H "x-notion-active-user-header: $NOTION_ACTIVE_USER" -d '{}')
+          echo "loadUserContent HTTP $code，返回 $(wc -c < /tmp/uc.json) 字节"
+          if grep -q '"notion_user"' /tmp/uc.json; then echo 登录态有效; exit 0; fi
+          # 只有明确未登录（401 / 返回里没有用户）才拦；网络或风控问题只警告，交给后面的编译去暴露
+          if [ "$code" = 401 ] || { [ "$code" = 200 ] && ! grep -q '"notion_user"' /tmp/uc.json; }; then
+            echo "::error::博客 Notion 访客账号登录态失效，重新登录访客账号后更新 GitHub 密钥 NOTION_TOKEN_V2"; exit 1
+          fi
+          echo "::warning::检查不了 Notion 访客登录态（HTTP $code），继续编译"
 
       - run: yarn install --frozen-lockfile
 
@@ -123,7 +146,8 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .next
-          key: cf-next-${{ hashFiles('cf/build.env', 'package.json', 'yarn.lock', 'patches/**', 'next.config.js', 'blog.config.js', '*.config.js', 'conf/**', 'components/**', 'lib/**', 'pages/**', 'themes/**', 'styles/**', 'hooks/**', 'public/**', 'types/**') }}
+          # 2026-12-07：存时沿用读时算的名字。编译会改写 public/ 下的生成文件，存时重算哈希会和读时对不上，导致每轮都读不到缓存、整站重抓
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
 
       - name: 取静态页留底
         uses: actions/cache/restore@v6
@@ -154,6 +178,7 @@ jobs:
           --out cf-out --state cf-state/state.json --workers 6 --live https://blog.recsys-frontier.com
           ${{ (github.event_name == 'push' || inputs.full || inputs.all) && '--full' || '' }}
           ${{ inputs.all && '--all' || '' }}
+          ${{ inputs.allow_shrink && '--allow-shrink' || '' }}
           ${{ steps.next-cache.outputs.cache-hit != 'true' && '--fresh-build' || '' }}
 
       - name: 存静态页留底
@@ -171,5 +196,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          cp cf/static/_headers cf/static/_redirects cf/static/_routes.json cf-out/
+          cp cf/static/_headers cf/static/_routes.json cf-out/
+          [ -f cf-out/_redirects ] || cp cf/static/_redirects cf-out/  # 正常由 incremental.py 生成（含下线页跳转）
           npx --yes wrangler@3 pages deploy cf-out --project-name recsys-blog --branch main --commit-dirty=true

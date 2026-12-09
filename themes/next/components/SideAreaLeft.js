@@ -21,7 +21,8 @@ import LangToggle from '@/components/LangToggle'
  * @constructor
  */
 const SideAreaLeft = props => {
-  const { post, slot, postCount } = props
+  const { post, slot } = props
+  const postCount = props.sitePostCount ?? props.postCount
   const { locale } = useGlobal()
   const showToc = post && post.toc && post.toc.length > 1
   return (

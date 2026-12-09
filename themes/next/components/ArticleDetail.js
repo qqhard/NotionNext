@@ -59,12 +59,12 @@ export default function ArticleDetail(props) {
               )}
 
             {/* title */}
-            <div className=' text-center font-bold text-3xl text-black dark:text-white font-serif pt-6'>
+            <h1 className=' text-center font-bold text-3xl text-black dark:text-white font-serif pt-6'>
               {siteConfig('POST_TITLE_ICON') && (
                 <NotionIcon icon={post.pageIcon} />
               )}
               {post.title}
-            </div>
+            </h1>
 
             {/* meta */}
             <section className='mt-2 text-gray-500 dark:text-gray-400 font-light leading-7 text-sm'>
@@ -107,7 +107,7 @@ export default function ArticleDetail(props) {
             {/* 分享 */}
             <ShareBar post={post} />
 
-            {/* 英文站原创文章：订阅卡 */}
+            {/* 订阅横条：挂载后移到正文 50% 处，正文太短时留在这里 */}
             <SubstackSubscribe post={post} />
 
             {/* 版权声明 */}

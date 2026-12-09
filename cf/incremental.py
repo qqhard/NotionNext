@@ -17,6 +17,7 @@ import snapshot as S  # noqa: E402
 
 BJT = datetime.timezone(datetime.timedelta(hours=8))
 LOCS = (("zh-CN", ""), ("en", "/en"))
+NOINDEX_TAGS = {"日报", "周报", "Daily", "Weekly"}
 
 
 def post_json(url, body, token):
@@ -40,7 +41,14 @@ def revalidate(base, paths, invalidate=False):
         body = {"paths": pending[:500], "batchSize": 50}
         if first and invalidate:
             body["invalidateData"] = True
-        r = post_json(base + "/api/revalidate", body, token)
+        try:
+            r = post_json(base + "/api/revalidate", body, token)
+        except (TimeoutError, urllib.error.URLError) as e:
+            # 接口卡住（某页渲染不回来）时不让整轮失败：没刷新的页面照常抓，最多是旧一点
+            print(f"revalidate 超时，跳过这批 {len(pending[:500])} 个：{e}", flush=True)
+            pending = pending[500:]
+            first = False
+            continue
         if "results" not in r:
             raise SystemExit(f"revalidate 失败：{r.get('message') or r}")
         failed += [x["path"] for x in r["results"] if not x.get("revalidated")]
@@ -55,7 +63,8 @@ def load_archive(src):
 
 
 def site_sig(d):
-    keep = {k: d.get(k) for k in ("siteInfo", "notice", "customMenu", "customNav", "NOTION_CONFIG", "allLinkPages")}
+    # 菜单、公告不在这里：它们走 /_global/<locale>.json（write_global），改了不用整站重抓
+    keep = {k: d.get(k) for k in ("siteInfo", "NOTION_CONFIG", "allLinkPages")}
     return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -144,6 +153,8 @@ def keep_old_reports(prev, out, new, now):
             files = [S.html_file(prev, p["href"]), prev / S.data_url(old_bid, p["href"]).lstrip("/")]
             if not all(x.exists() for x in files):
                 continue
+            if b"notion.so/image/" in files[0].read_bytes():  # 图片本地化之前的旧页面，重抓
+                continue
             for x in files:
                 dst = out / x.relative_to(prev)
                 dst.parent.mkdir(parents=True, exist_ok=True)
@@ -151,6 +162,40 @@ def keep_old_reports(prev, out, new, now):
             kept.add(p["href"])
     print(f"沿用上一版的旧日报周报 {len(kept)} 页", flush=True)
     return kept
+
+
+GLOBAL_KEYS = ("customMenu", "customNav", "notice", "latestPosts", "categoryOptions", "tagOptions")
+
+
+def write_global(out, new):
+    """全站公共部分写到 /_global/<locale>.json，页面挂载后读它换成最新版（lib/cf/useFreshGlobalProps.js）。
+    返回内容有没有变。"""
+    changed = False
+    for loc, _ in LOCS:
+        d = new[loc]
+        g = {k: d.get(k) for k in GLOBAL_KEYS}
+        g["sitePostCount"] = d.get("postCount")
+        body = json.dumps(g, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        f = out / "_global" / f"{loc}.json"
+        if f.exists() and f.read_text() == body:
+            continue
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(body)
+        changed = True
+    return changed
+
+
+def check_complete(out, new):
+    """Notion 限流（429）时 NotionNext 会拿不全数据照样出页面：文章少一大截、菜单缺项。
+    这样的数据一旦发布，增量会把「消失」的文章删掉，/_global 也会让全站侧边栏跟着错。文章数比留底少 10% 以上就中止，下一轮再试。"""
+    for loc, _ in LOCS:
+        olds = sorted(out.glob(f"_next/data/*/{loc}/archive.json"), key=lambda f: f.stat().st_mtime)
+        if not olds:
+            continue
+        before = len(load_archive(olds[-1].read_text()).get("posts") or [])
+        now_n = len(new[loc].get("posts") or [])
+        if before >= 20 and now_n < before * 0.9:
+            raise SystemExit(f"{loc} 文章数 {now_n}，留底里是 {before}：Notion 数据不全（多半是限流），本轮不更新")
 
 
 def deployed(live, out):
@@ -164,11 +209,143 @@ def deployed(live, out):
         return False
 
 
-def copy_extras(nxt, public, out):
-    for f in ("sitemap.xml",):
-        src = Path(public) / f
-        if src.exists():
-            shutil.copy2(src, out / f)
+def write_sitemap(out, new):
+    """站点地图按中英文归档数据生成。NotionNext 自己写的 public/sitemap.xml 被最后渲染的英文首页覆盖，
+    只剩英文文章且少了 /en 前缀（全是 404），中文文章一篇没有，所以不用它。"""
+    from xml.sax.saxutils import escape
+    urls = {}
+    for loc, pre in LOCS:
+        d = new[loc]
+        link = ((d.get("siteInfo") or {}).get("link") or "https://blog.recsys-frontier.com").rstrip("/")
+        today = datetime.date.today().isoformat()
+        for path in (pre or "/", f"{pre}/archive", f"{pre}/category", f"{pre}/tag"):
+            urls[link + (path if path != "/" else "")] = today
+        for p in posts_of(d, pre).values():
+            if NOINDEX_TAGS & set(p["tags"]):  # 日报周报页面是 noindex，不进站点地图（与 lib/utils/noindex.js 一致）
+                continue
+            day = (p["edited"] or "")[:10]
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+                day = today
+            urls[link + urllib.parse.quote(p["href"])] = day
+    body = "".join(f"<url><loc>{escape(u)}</loc><lastmod>{m}</lastmod></url>\n" for u, m in urls.items())
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n"
+    f = out / "sitemap.xml"
+    if f.exists() and f.read_text() == xml:
+        return False
+    f.write_text(xml)
+    print(f"站点地图更新，{len(urls)} 条", flush=True)
+    return True
+
+
+def write_redirects(out, new):
+    """_redirects = cf/static/_redirects + 下线页面跳转（cf/static/gone-redirects.tsv：Google 收录过、现在 404 的地址，
+    旧日报跳当周周报、旧分类跳新分类）+ 英文文章少了 /en 的地址。来源地址如今又有页面就不跳，目标没了就不要这条。"""
+    here = Path(__file__).parent
+    live = set()
+    for loc, pre in LOCS:
+        live.update(urllib.parse.quote(p["href"]) for p in posts_of(new[loc], pre).values())
+    lines = [l for l in (here / "static" / "_redirects").read_text().splitlines() if l.strip()]
+    srcs = {l.split()[0] for l in lines}
+    def ok_target(t):
+        return t in live or not t.split("?")[0].removeprefix("/en").startswith("/article/")
+    for l in (here / "static" / "gone-redirects.tsv").read_text().splitlines():
+        a, b = l.split("\t")
+        if a not in live and a not in srcs and ok_target(b):
+            lines.append(f"{a} {b} 301"); srcs.add(a)
+    for h in sorted(live):
+        if h.startswith("/en/article/"):
+            a = h[3:]
+            if a not in live and a not in srcs:
+                lines.append(f"{a} {h} 301"); srcs.add(a)
+    txt = "\n".join(lines) + "\n"
+    f = out / "_redirects"
+    if f.exists() and f.read_text() == txt:
+        return False
+    f.write_text(txt)
+    print(f"跳转规则更新，{len(lines)} 条", flush=True)
+    return True
+
+
+NIMG = re.compile(rb"/nimg/[0-9a-f]{14}(?:\.[a-z]{2,4})?")
+
+
+def notion_image_pages(out):
+    """留底里还直接引用 notion.so/image 的页面（图片本地化之前抓的）：Notion 库不公开后这些图读者打不开，要重抓。"""
+    res = []
+    for f in out.rglob("*.html"):
+        rel = f.relative_to(out).as_posix()
+        if rel.startswith("_next/") or rel == "404.html":
+            continue
+        if b"notion.so/image/" in f.read_bytes():
+            p = "/" + rel[:-5]
+            res.append("/" if p == "/index" else ("/en" if p == "/en/index" else p))
+    return res
+
+
+def localize_images(nxt, out, prune=False):
+    """页面里的 /nimg/<哈希> 图片（lib/db/notion/localImage.js 生成）按清单带访客 token 从 Notion 下载到本站。
+    博客 Notion 库不公开后，notion.so/image 要登录才能读，读者只能看本站这份。prune：删掉没有页面再引用的图片。"""
+    man = {}
+    f = nxt / "nimg-manifest.tsv"
+    if f.exists():
+        for line in f.read_text().splitlines():
+            k, _, u = line.partition("\t")
+            if u:
+                man[k] = u
+    refs = set()
+    for p in list(out.rglob("*.html")) + list((out / "_next/data").rglob("*.json")):
+        refs.update(m.decode() for m in NIMG.findall(p.read_bytes()))
+    # 正文图片的本站地址多在浏览器端才算出来，页面文件里不一定有：清单里的全部下载
+    refs |= set(man)
+    d = out / "nimg"
+    d.mkdir(exist_ok=True)
+    todo = [r for r in refs if not (out / r.lstrip("/")).exists()]
+    token, user = os.environ.get("NOTION_TOKEN_V2", ""), os.environ.get("NOTION_ACTIVE_USER", "")
+    hdr = {"User-Agent": "Mozilla/5.0 blog-snapshot"}
+    if token:
+        hdr["Cookie"] = f"token_v2={token}" + (f"; notion_user_id={user}" if user else "")
+    if user:
+        hdr["x-notion-active-user-header"] = user
+
+    def fetch(r):
+        u = man.get(r)
+        if not u:
+            return r, "清单里没有"
+        for _ in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers=hdr), timeout=60) as resp:
+                    body = resp.read()
+                ct = resp.headers.get("content-type", "")
+                if not (ct.startswith("image/") or ct.startswith("application/octet-stream")) or not body:
+                    return r, f"不是图片 {ct}"
+                tmp = out / (r.lstrip("/") + ".part")
+                tmp.write_bytes(body)
+                tmp.rename(out / r.lstrip("/"))
+                return r, None
+            except urllib.error.HTTPError as e:
+                if e.code < 500:
+                    return r, f"HTTP {e.code}"
+            except Exception as e:  # noqa: BLE001
+                err = type(e).__name__
+            time.sleep(2)
+        return r, "重试三次失败"
+
+    from concurrent.futures import ThreadPoolExecutor
+    bad = []
+    with ThreadPoolExecutor(6) as ex:
+        for r, err in ex.map(fetch, todo):
+            if err:
+                bad.append((r, err))
+    removed = 0
+    if prune:
+        for x in d.iterdir():
+            if "/nimg/" + x.name not in refs:
+                x.unlink(); removed += 1
+    print(f"图片：页面引用和清单共 {len(refs)} 张，新下载 {len(todo) - len(bad)} 张，失败 {len(bad)} 张"
+          f"{'，清掉不再引用的 ' + str(removed) + ' 张' if prune else ''}：{bad[:10]}", flush=True)
+    if bad and os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as g:
+            g.write(f"图片下载失败 {len(bad)} 张：{bad[:20]}\n")
 
 
 def main():
@@ -179,6 +356,7 @@ def main():
     ap.add_argument("--fresh-build", action="store_true", help="刚编译完，预渲染页就是最新的，全量时不用先 revalidate")
     ap.add_argument("--live", help="线上站点地址；上次没部署成功（线上 _snapshot.json 和留底不一致）时补部署")
     ap.add_argument("--all", action="store_true", help="全量时连 30 天前的日报周报也重抓（改了样式时用）")
+    ap.add_argument("--allow-shrink", action="store_true", help="文章数比留底少一成以上也继续（有意批量下线时）")
     ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args()
     out, nxt, state_f = Path(a.out), Path(a.next), Path(a.state)
@@ -198,6 +376,8 @@ def main():
         f = out / S.data_url(build_id, f"{pre}/archive").lstrip("/")
         if not full and f.exists():
             old[loc] = load_archive(f.read_text())
+    if not a.allow_shrink:
+        check_complete(out, new)
     if not full and (len(old) < 2 or any(site_sig(old[l]) != site_sig(new[l]) for l, _ in LOCS)):
         print("菜单/公告/站点信息有改动（或留底不全），整站重抓", flush=True)
         full = True
@@ -214,6 +394,8 @@ def main():
             # 沿用的旧页面引用旧编译的 JS，旧静态文件一起留着（文件名带哈希，不会冲突）
             shutil.copytree(prev / "_next/static", out / "_next/static")
         shutil.copytree(nxt / "static", out / "_next/static", dirs_exist_ok=True)
+        if prev.exists() and (prev / "nimg").exists():  # 已下载的图片沿用（文件名是地址哈希），最后清掉不再引用的
+            shutil.copytree(prev / "nimg", out / "nimg")
         shutil.copytree(Path(a.public), out, dirs_exist_ok=True)
         st, body, _ = S.get(a.base + "/__snapshot_404__")
         (out / "404.html").write_bytes(body)
@@ -245,6 +427,7 @@ def main():
             if not a.fresh_build:
                 revalidate(a.base, extra)
             crawl(a.base, out, build_id, extra, a.workers)
+        write_global(out, new)
         changed = True
     else:
         paths, removed = [], []
@@ -273,10 +456,21 @@ def main():
             if hit or removed:
                 paths += list_paths(new[loc], pre, cats, tags) + hit
             print(f"{loc}：改动/新增 {len(set(hit))} 篇，删除/改名 {len([r for r in removed if r.startswith(pre + '/') or not pre])} 篇，跨天={crossed}", flush=True)
+        stale = notion_image_pages(out)
+        if stale:
+            print(f"还引用 Notion 图片代理的旧页面 {len(stale)} 页，重抓", flush=True)
+            paths += stale
         paths = [p for p in dict.fromkeys(paths) if p not in set(removed)]
         for p in removed:
             remove_page(out, build_id, p)
-        changed = bool(paths or removed)
+        g_changed = write_global(out, new)
+        if g_changed:
+            print("菜单/公告/最新发布/分类标签有变化，更新 /_global", flush=True)
+        changed = bool(paths or removed or g_changed)
+        if write_sitemap(out, new):
+            changed = True
+        if write_redirects(out, new):
+            changed = True
         if not changed and a.live and not deployed(a.live, out):
             print("线上版本和留底不一致（上次部署没成功），补部署", flush=True)
             changed = True
@@ -284,7 +478,9 @@ def main():
             revalidate(a.base, paths)
             crawl(a.base, out, build_id, paths, a.workers)
     if changed:
-        copy_extras(nxt, a.public, out)
+        localize_images(nxt, out, prune=full)
+        write_sitemap(out, new)
+        write_redirects(out, new)
         (out / "_snapshot.json").write_text(json.dumps({"version": int(now), "build": build_id}))
         (out / "_build_id").write_text(build_id)
         state_f.parent.mkdir(parents=True, exist_ok=True)
