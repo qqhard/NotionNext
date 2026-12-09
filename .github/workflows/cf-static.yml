@@ -66,6 +66,10 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # 2026-12-09：博客 Notion 库已不公开，测试地址编译也要用访客登录态
+      NOTION_TOKEN_V2: ${{ secrets.NOTION_TOKEN_V2 }}
+      NOTION_ACTIVE_USER: ${{ secrets.NOTION_ACTIVE_USER }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
