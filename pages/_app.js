@@ -9,6 +9,7 @@ import '@/styles/notion.css' //  重写部分notion样式
 import useAdjustStyle from '@/hooks/useAdjustStyle'
 import { GlobalContextProvider } from '@/lib/global'
 import { useFreshGlobalProps } from '@/lib/cf/useFreshGlobalProps'
+import { useSubstackUtm } from '@/lib/cf/substackUtm'
 import { getBaseLayoutByTheme } from '@/themes/theme'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useMemo } from 'react'
@@ -44,6 +45,8 @@ const MyApp = ({ Component, pageProps: rawPageProps }) => {
   const pageProps = useFreshGlobalProps(rawPageProps)
   // 一些可能出现 bug 的样式，可以统一放入该钩子进行调整
   useAdjustStyle()
+  // 指向 Substack 的链接加 utm_source=blog（见 lib/cf/substackUtm.js）
+  useSubstackUtm()
 
   const route = useRouter()
   const queryTheme = getQueryParam(route.asPath, 'theme')
