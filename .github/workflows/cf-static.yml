@@ -46,6 +46,8 @@ permissions:
 
 env:
   NEXT_TELEMETRY_DISABLED: '1'
+  # 构建与 next start 都按东八区算日期（日报 07:xx 发布不再被算成前一天）
+  TZ: Asia/Shanghai
   NOTION_NEXT_NOTION_CACHE_DIR: /tmp/notion-cache
 
 jobs:
