@@ -209,6 +209,21 @@ def deployed(live, out):
         return False
 
 
+def bjt_day(v):
+    """最后编辑时间（ISO 字符串或毫秒时间戳）→ 东八区日期 YYYY-MM-DD；认不出返回 None。"""
+    try:
+        if isinstance(v, (int, float)):
+            t = datetime.datetime.fromtimestamp(v / 1000, BJT)
+        else:
+            t = datetime.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+            if t.tzinfo is None:
+                return str(v)[:10] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(v)[:10]) else None
+            t = t.astimezone(BJT)
+        return t.date().isoformat()
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
 def write_sitemap(out, new):
     """站点地图按中英文归档数据生成。NotionNext 自己写的 public/sitemap.xml 被最后渲染的英文首页覆盖，
     只剩英文文章且少了 /en 前缀（全是 404），中文文章一篇没有，所以不用它。"""
@@ -217,15 +232,13 @@ def write_sitemap(out, new):
     for loc, pre in LOCS:
         d = new[loc]
         link = ((d.get("siteInfo") or {}).get("link") or "https://blog.recsys-frontier.com").rstrip("/")
-        today = datetime.date.today().isoformat()
+        today = datetime.datetime.now(BJT).date().isoformat()
         for path in (pre or "/", f"{pre}/archive", f"{pre}/category", f"{pre}/tag"):
             urls[link + (path if path != "/" else "")] = today
         for p in posts_of(d, pre).values():
             if NOINDEX_TAGS & set(p["tags"]):  # 日报周报页面是 noindex，不进站点地图（与 lib/utils/noindex.js 一致）
                 continue
-            day = (p["edited"] or "")[:10]
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-                day = today
+            day = bjt_day(p["edited"]) or today
             urls[link + urllib.parse.quote(p["href"])] = day
     body = "".join(f"<url><loc>{escape(u)}</loc><lastmod>{m}</lastmod></url>\n" for u, m in urls.items())
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n"
