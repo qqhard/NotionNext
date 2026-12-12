@@ -28,8 +28,6 @@ module.exports = {
   PAYWALL_MARKER: process.env.NEXT_PUBLIC_PAYWALL_MARKER || '[paywall]',
   // 没有分隔符时放出的顶层段落比例（向上取整，至少 1 段，不放出全文）
   PAYWALL_PREVIEW_RATIO: process.env.NEXT_PUBLIC_PAYWALL_PREVIEW_RATIO || 0.2,
-  // 手动锁定的长文（need_pay）没有分隔符时放出的比例。作者 2026-12-12 定：长文付费墙外留约 35%，默认不解锁
-  PAYWALL_MANUAL_PREVIEW_RATIO: process.env.NEXT_PUBLIC_PAYWALL_MANUAL_PREVIEW_RATIO || 0.35,
   // 卡片下方展示的同系列已免费往期条数，0 表示不展示
   PAYWALL_FREE_ISSUES: process.env.NEXT_PUBLIC_PAYWALL_FREE_ISSUES || 3,
 

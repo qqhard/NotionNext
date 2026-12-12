@@ -198,13 +198,6 @@ describe('getPaywallPreview', () => {
     expect(shown(getPaywallPreview(daily, page(Array(10).fill('段'))))).toHaveLength(5)
   })
 
-  it('shows the first 35% for manually locked essays when there is no marker', () => {
-    const essay = { ...daily, need_pay: 'Yes' }
-    expect(shown(getPaywallPreview(essay, page(Array(10).fill('段'))))).toHaveLength(4)
-    expect(shown(getPaywallPreview(essay, page(Array(20).fill('段'))))).toHaveLength(7)
-    expect(shown(getPaywallPreview(daily, page(Array(20).fill('段'))))).toHaveLength(4)
-  })
-
   it('shows at least one block but never the whole article', () => {
     expect(shown(getPaywallPreview(daily, page(['一', '二'])))).toEqual(['b0'])
     expect(shown(getPaywallPreview(daily, page(['唯一一段'])))).toEqual([])
