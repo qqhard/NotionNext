@@ -28,6 +28,8 @@ module.exports = {
   PAYWALL_MARKER: process.env.NEXT_PUBLIC_PAYWALL_MARKER || '[paywall]',
   // 没有分隔符时放出的顶层段落比例（向上取整，至少 1 段，不放出全文）
   PAYWALL_PREVIEW_RATIO: process.env.NEXT_PUBLIC_PAYWALL_PREVIEW_RATIO || 0.2,
+  // 手动锁定的长文（need_pay）没有分隔符时放出的比例。作者 2026-12-12 定：长文付费墙外留约 35%，默认不解锁
+  PAYWALL_MANUAL_PREVIEW_RATIO: process.env.NEXT_PUBLIC_PAYWALL_MANUAL_PREVIEW_RATIO || 0.35,
   // 卡片下方展示的同系列已免费往期条数，0 表示不展示
   PAYWALL_FREE_ISSUES: process.env.NEXT_PUBLIC_PAYWALL_FREE_ISSUES || 3,
 
@@ -36,7 +38,7 @@ module.exports = {
   PAYWALL_MANUAL_TITLE: '本文为订阅内容',
   // 与 Substack 付费权益（publication.paid_subscription_benefits）对齐；作者 2026-11-22 定：不提「九老师」
   PAYWALL_BENEFITS: [
-    '长文、日报、周报发布当天读全文（免费读者要等 2–8 天）',
+    '长文、日报、周报发布当天读全文（日报、周报免费读者要等 2–3 天）',
     '全部历史文章随时可读，包括付费专区 Premium',
     '加入付费读者群（Substack Chat），一起讨论技术问题',
     '私信咨询职业发展问题'
@@ -56,7 +58,7 @@ module.exports = {
   PAYWALL_TITLE_EN: 'This issue is for paid subscribers',
   PAYWALL_MANUAL_TITLE_EN: 'This article is for paid subscribers',
   PAYWALL_BENEFITS_EN: [
-    'Read essays, dailies and weeklies the day they come out (free readers wait 2–8 days)',
+    'Read essays, dailies and weeklies the day they come out (free readers wait 2–3 days for dailies and weeklies)',
     'Full archive anytime, including the paid-only Premium section',
     'Join the paid-subscriber chat on Substack to discuss technical questions',
     'Ask career questions by direct message'
