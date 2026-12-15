@@ -185,6 +185,27 @@ def write_global(out, new):
     return changed
 
 
+def write_search(out, new):
+    """标题索引写到 /_search/<locale>.json，搜索页（pages/search/index.js）进入时才加载，只按标题搜。
+    每篇只放标题、链接、日期、分类，不含正文和摘要；中英各一份，按日期倒序。返回内容有没有变。"""
+    def day(p):  # publishDay 不补零（2026-9-27），按 publishDate 毫秒数重写成 YYYY-MM-DD，排序才对
+        ms = p.get("publishDate")
+        return datetime.datetime.fromtimestamp(ms / 1000, BJT).strftime("%Y-%m-%d") if ms else (p.get("publishDay") or "")
+    changed = False
+    for loc, _ in LOCS:
+        rows = [{"t": p.get("title") or "", "h": p.get("href") or "", "d": day(p), "c": p.get("category") or ""}
+                for p in new[loc].get("posts") or [] if p.get("title") and (p.get("href") or "").startswith("/")]
+        rows.sort(key=lambda r: r["d"], reverse=True)
+        body = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+        f = out / "_search" / f"{loc}.json"
+        if f.exists() and f.read_text() == body:
+            continue
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(body)
+        changed = True
+    return changed
+
+
 def check_complete(out, new):
     """Notion 限流（429）时 NotionNext 会拿不全数据照样出页面：文章少一大截、菜单缺项。
     这样的数据一旦发布，增量会把「消失」的文章删掉，/_global 也会让全站侧边栏跟着错。文章数比留底少 10% 以上就中止，下一轮再试。"""
@@ -474,6 +495,7 @@ def main():
                 revalidate(a.base, extra)
             crawl(a.base, out, build_id, extra, a.workers)
         write_global(out, new)
+        write_search(out, new)
         changed = True
     else:
         paths, removed = [], []
@@ -517,6 +539,9 @@ def main():
         g_changed = write_global(out, new)
         if g_changed:
             print("菜单/公告/最新发布/分类标签有变化，更新 /_global", flush=True)
+        if write_search(out, new):
+            print("文章标题有变化，更新 /_search", flush=True)
+            g_changed = True
         changed = bool(paths or removed or g_changed)
         if write_sitemap(out, new):
             changed = True
