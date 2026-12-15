@@ -1,1 +1,5 @@
 /feed /rss/feed.xml 301
+/search/:kw /search?s=:kw 302
+/en/search/:kw /en/search?s=:kw 302
+/search/:kw/* /search?s=:kw 302
+/en/search/:kw/* /en/search?s=:kw 302
