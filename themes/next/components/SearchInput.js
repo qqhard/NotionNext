@@ -38,7 +38,8 @@ const SearchInput = ({ currentTag, keyword, cRef }) => {
     const key = searchInputRef.current.value
     if (key && key !== '') {
       setLoadingState(true)
-      router.push({ pathname: '/search/' + key }).then(r => {
+      // 静态站没有 /search/<关键词> 页面，统一走 /search?s=<关键词>
+      router.push({ pathname: '/search', query: { s: key.trim() } }).then(r => {
         setLoadingState(false)
       })
       // location.href = '/search/' + key

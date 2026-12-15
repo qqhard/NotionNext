@@ -270,10 +270,10 @@ const LayoutPostList = props => {
  */
 const LayoutSearch = props => {
   const { locale } = useGlobal()
-  const { posts, keyword } = props
+  const { posts, keyword, searchLoading } = props
 
   useEffect(() => {
-    if (isBrowser) {
+    if (isBrowser && !searchLoading && keyword) {
       replaceSearchResult({
         doms: document.getElementById('posts-wrapper'),
         search: keyword,
@@ -283,14 +283,18 @@ const LayoutSearch = props => {
         }
       })
     }
-  }, [])
+  }, [searchLoading, keyword, posts?.length])
 
   return (
     <>
       <StickyBar>
         <div className='p-4 dark:text-gray-200'>
-          <i className='mr-1 fas fa-search' /> {posts?.length}{' '}
-          {locale.COMMON.RESULT_OF_SEARCH}
+          <i className='mr-1 fas fa-search' />{' '}
+          {searchLoading
+            ? '…'
+            : keyword
+              ? `${posts?.length} ${locale.COMMON.RESULT_OF_SEARCH}`
+              : locale.SEARCH.ARTICLES}
         </div>
       </StickyBar>
       <div className='md:mt-5'>
