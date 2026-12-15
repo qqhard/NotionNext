@@ -21,3 +21,11 @@
 ## 跳转（_redirects）
 
 线上 `_redirects` 由 `incremental.py` 的 `write_redirects` 生成：`cf/static/_redirects` 原有规则 + `cf/static/gone-redirects.tsv`（Google 收录过、后来下线的地址：旧日报跳当周周报，没有周报跳报告分类；旧分类跳新分类）+ 英文文章少了 `/en` 的地址。来源地址如今又有页面就不跳，目标文章没了就丢掉这条。Pages 静态跳转上限 2000 条。
+
+## 没有正文的空壳页
+
+主题布局在渲染时才动态加载，`next start` 之后每种布局渲染的第一页只输出加载占位。`incremental.py` 抓完会找出这些页面，趁布局已加载再渲染一遍（`refill_shells`）；重试两遍仍失败的在日志里报 warning。
+
+## 下次整站部署时顺带做
+
+- 英文站简介去掉「10-year」（2026-12-15 定）：在 Notion 英文库的描述里改成 `Notes on recommender systems, LLMs, and scaling.`。改描述会触发整站重抓，所以不单独改，等下次本来就要整站部署时先改再部署。做完删掉这一条。
