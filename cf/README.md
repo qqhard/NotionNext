@@ -26,6 +26,6 @@
 
 主题布局在渲染时才动态加载，`next start` 之后每种布局渲染的第一页只输出加载占位。`incremental.py` 抓完会找出这些页面，趁布局已加载再渲染一遍（`refill_shells`）；重试两遍仍失败的在日志里报 warning。
 
-## 下次整站部署时顺带做
+## 站内搜索（2026-12-15）
 
-- 英文站简介去掉「10-year」（2026-12-15 定）：在 Notion 英文库的描述里改成 `Notes on recommender systems, LLMs, and scaling.`。改描述会触发整站重抓，所以不单独改，等下次本来就要整站部署时先改再部署。做完删掉这一条。
+只按标题搜，在浏览器端完成：`incremental.py` 每轮把中英文章的标题、链接、日期、分类写到 `/_search/<locale>.json`（不含正文和摘要），搜索页 `pages/search/index.js` 进入时才加载。搜索框统一走 `/search?s=<关键词>`；静态站没有 `/search/<关键词>` 页面，旧链接由 `cf/static/_redirects` 跳过去。
