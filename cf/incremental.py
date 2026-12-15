@@ -295,6 +295,39 @@ def notion_image_pages(out):
     return res
 
 
+# 主题布局加载时的占位（themes/theme.js 的 LayoutLoading / IndexLayoutLoading）
+SHELL_MARK = b"bg-[#f6f6f1] dark:bg-black"
+
+
+def shell_pages(out):
+    """留底里只有加载占位、没有正文的页面。布局是渲染时才动态加载的，next start 之后每种布局渲染的第一页
+    赶不上加载，静态 HTML 里就是空壳（浏览器里会补上，搜索引擎看不到正文）。"""
+    res = []
+    for f in out.rglob("*.html"):
+        rel = f.relative_to(out).as_posix()
+        if rel.startswith("_next/") or rel == "404.html":
+            continue
+        if SHELL_MARK in re.sub(rb"<script.*?</script>", b"", f.read_bytes(), flags=re.S):
+            p = "/" + rel[:-5]
+            res.append("/" if p == "/index" else p)
+    return sorted(res)
+
+
+def refill_shells(base, out, build_id, workers):
+    """空壳页趁布局已经加载好再渲染一遍；返回两遍后仍是空壳的页面（下一轮不再为它们触发重抓）。"""
+    shells = shell_pages(out)
+    for _ in range(2):
+        if not shells:
+            break
+        print(f"没有正文的空壳页 {len(shells)} 个，重新渲染：{shells[:10]}", flush=True)
+        revalidate(base, shells)
+        crawl(base, out, build_id, shells, workers)
+        shells = shell_pages(out)
+    if shells:
+        print(f"::warning::重试后仍没有正文的页面 {len(shells)} 个：{shells[:10]}", flush=True)
+    return shells
+
+
 def localize_images(nxt, out, prune=False):
     """页面里的 /nimg/<哈希> 图片（lib/db/notion/localImage.js 生成）按清单带访客 token 从 Notion 下载到本站。
     博客 Notion 库不公开后，notion.so/image 要登录才能读，读者只能看本站这份。prune：删掉没有页面再引用的图片。"""
@@ -473,6 +506,11 @@ def main():
         if stale:
             print(f"还引用 Notion 图片代理的旧页面 {len(stale)} 页，重抓", flush=True)
             paths += stale
+        stuck = set(state.get("shells") or [])
+        shells = [p for p in shell_pages(out) if p not in stuck]
+        if shells:
+            print(f"以前抓成空壳的页面 {len(shells)} 页，重抓", flush=True)
+            paths += shells
         paths = [p for p in dict.fromkeys(paths) if p not in set(removed)]
         for p in removed:
             remove_page(out, build_id, p)
@@ -491,13 +529,14 @@ def main():
             revalidate(a.base, paths)
             crawl(a.base, out, build_id, paths, a.workers)
     if changed:
+        shells = refill_shells(a.base, out, build_id, a.workers)
         localize_images(nxt, out, prune=full)
         write_sitemap(out, new)
         write_redirects(out, new)
         (out / "_snapshot.json").write_text(json.dumps({"version": int(now), "build": build_id}))
         (out / "_build_id").write_text(build_id)
         state_f.parent.mkdir(parents=True, exist_ok=True)
-        state_f.write_text(json.dumps({"last_time": now}))
+        state_f.write_text(json.dumps({"last_time": now, "shells": shells}))
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as g:
             g.write(f"changed={'true' if changed else 'false'}\n")
