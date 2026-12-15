@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Search</title>
+<script>
+// 旧的 /search/<关键词> 地址（以前是服务端动态页）跳到 /search?s=<关键词>；_redirects 把 /search/* 改写到本页
+(function(){var m=location.pathname.match(/^(\/en)?\/search\/([^\/]+)/);
+location.replace((m&&m[1]||'')+'/search'+(m?'?s='+m[2]:''));})();
+</script></head><body></body></html>

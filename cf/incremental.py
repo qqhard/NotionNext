@@ -292,9 +292,14 @@ def write_redirects(out, new):
             if a not in live and a not in srcs:
                 lines.append(f"{a} {h} 301"); srcs.add(a)
     txt = "\n".join(lines) + "\n"
+    # 旧 /search/<关键词> 地址的跳转页（_redirects 里 200 改写到它，页内脚本跳到 /search?s=<关键词>）
+    go, go_out = here / "static" / "search-go.html", out / "search-go.html"
+    go_changed = not go_out.exists() or go_out.read_bytes() != go.read_bytes()
+    if go_changed:
+        shutil.copy2(go, go_out)
     f = out / "_redirects"
     if f.exists() and f.read_text() == txt:
-        return False
+        return go_changed
     f.write_text(txt)
     print(f"跳转规则更新，{len(lines)} 条", flush=True)
     return True
