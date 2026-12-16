@@ -5,6 +5,7 @@ import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
 import { isHttpLink, loadExternalResource } from '@/lib/utils'
 import { isNoindexPost } from '@/lib/utils/noindex'
 import { getLangAlternate, langSwitchScript } from '@/lib/utils/langSwitch'
+import { getOriginalAuthor } from '@/lib/utils/repost'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
@@ -132,7 +133,9 @@ const SEO = props => {
   const TWITTER_SITE = siteConfig('TWITTER_SITE', '', NOTION_CONFIG)
   const TWITTER_CREATOR = siteConfig('TWITTER_CREATOR', '', NOTION_CONFIG)
 
-  const AUTHOR = siteConfig('AUTHOR')
+  // 转载文写原作者
+  const originalAuthor = getOriginalAuthor(post)
+  const AUTHOR = originalAuthor || siteConfig('AUTHOR')
   // 中英文版本互指 + 按系统语言自动切换
   const langAlt = getLangAlternate(router, post)
   const siteOrigin = String(LINK || '').replace(/\/+$/, '')
@@ -220,7 +223,7 @@ const SEO = props => {
       {/* Twitter Card 元数据 */}
       <meta name='twitter:card' content='summary_large_image' />
       {TWITTER_SITE && <meta name='twitter:site' content={TWITTER_SITE} />}
-      {TWITTER_CREATOR && (
+      {TWITTER_CREATOR && !originalAuthor && (
         <meta name='twitter:creator' content={TWITTER_CREATOR} />
       )}
       <meta name='twitter:title' content={title} />
@@ -275,7 +278,15 @@ const SEO = props => {
         type='application/ld+json'
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(
-            generateStructuredData(meta, siteInfo, url, image, AUTHOR, LINK)
+            generateStructuredData(
+              meta,
+              siteInfo,
+              url,
+              image,
+              AUTHOR,
+              LINK,
+              originalAuthor ? 'Organization' : 'Person'
+            )
           )
         }}
       />
@@ -329,7 +340,8 @@ export const generateStructuredData = (
   url,
   image,
   author,
-  siteUrl
+  siteUrl,
+  authorType = 'Person'
 ) => {
   const baseData = {
     '@context': 'https://schema.org',
@@ -363,7 +375,7 @@ export const generateStructuredData = (
       datePublished: meta.publishTime,
       dateModified: meta.modifiedTime || meta.publishTime,
       author: {
-        '@type': 'Person',
+        '@type': authorType,
         name: author
       },
       publisher: {

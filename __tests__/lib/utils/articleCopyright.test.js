@@ -7,6 +7,26 @@ const locale = {
 }
 
 describe('resolveArticleCopyrightText', () => {
+  it('hides copyright for reposts with an original author', () => {
+    expect(
+      resolveArticleCopyrightText({
+        post: { original_author: 'Someone Else' },
+        locale,
+        mode: true
+      })
+    ).toBe('')
+  })
+
+  it('treats a blank original author as an original post', () => {
+    expect(
+      resolveArticleCopyrightText({
+        post: { original_author: ' ' },
+        locale,
+        mode: true
+      })
+    ).toBe('default notice')
+  })
+
   it('uses the default notice when the legacy copyright switch is enabled', () => {
     expect(
       resolveArticleCopyrightText({
