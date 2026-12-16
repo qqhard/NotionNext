@@ -40,10 +40,12 @@ const CSS = `
 `
 
 const isHeading = el => /^H[1-4]$/.test(el.tagName) || el.classList.contains('notion-h')
+const headingLevel = el => Number((el.className.match(/(?:^|\s)notion-h([1-4])(?:\s|$)/) || [])[1]) || Number(el.tagName[1]) || 9
 const isBlank = el => el && el.classList.contains('notion-blank')
 
 /**
  * 在正文顶层块里找插入点：50% 处；±15% 内有小标题就放在小标题前；否则放在 50% 处，避免紧跟小标题
+ * 小标题前面紧挨着上一级标题时，移到上一级标题之前，不把连续标题隔开
  * 返回要插在它前面的块，找不到（正文太短）返回 null
  */
 function findAnchor(main) {
@@ -54,7 +56,11 @@ function findAnchor(main) {
   const win = Math.max(2, Math.round(n * 0.15))
   for (let d = 0; d <= win; d++) {
     for (const i of [mid + d, mid - d]) {
-      if (i > 0 && i < n && isHeading(kids[i])) return kids[i]
+      if (i > 0 && i < n && isHeading(kids[i])) {
+        let at = i
+        while (at > 1 && isHeading(kids[at - 1]) && headingLevel(kids[at - 1]) < headingLevel(kids[at])) at--
+        return kids[at]
+      }
     }
   }
   let at = mid
