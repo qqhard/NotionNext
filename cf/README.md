@@ -15,6 +15,7 @@
 - `cf/build.env`：编译期公开配置（主题、评论、统计、付费墙开关）；编译留底按它和博客源码的哈希存，只改工作流 / cf 脚本不会重新编译
 - 密钥：仓库 secrets 里有 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`，以及博客 Notion 只读访客账号的 `NOTION_TOKEN_V2`、`NOTION_ACTIVE_USER`（博客库不公开，编译和抓取都靠它读）
 - 图片：`NEXT_PUBLIC_IMAGE_LOCALIZE=true` 时 Notion 图片地址换成本站 `/nimg/<哈希>`（`lib/db/notion/localImage.js`），服务端把对应的 Notion 原地址记进 `.next/nimg-manifest.tsv`，抓完页面后 `incremental.py` 带访客 token 下载缺的图片，全量时清掉不再引用的
+- 撤下旧图：文章换图后旧文件不会马上消失（编译留底的清单还记着它）。确认没有页面在用后，把地址加进 `cf/incremental.py` 的 `DROP_IMAGES`，下次有改动的部署时删掉；原地址在 Cloudflare 边缘还有缓存（一年），要另外清缓存才真正打不开
 
 付费文章的全文只在构建机内存里出现；抓下来的页面只有预览，留底缓存（`cf-out`、`.next` 去掉 `.next/cache`）里也没有全文。日志只打路径。
 

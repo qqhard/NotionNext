@@ -307,6 +307,12 @@ def write_redirects(out, new):
 
 NIMG = re.compile(rb"/nimg/[0-9a-f]{14}(?:\.[a-z]{2,4})?")
 
+# 已换掉、要从站上撤下的旧图。编译留底的清单里还记着编译当时的图片，光靠 prune 清不掉；
+# 只有页面文件里也没有引用时才删。加之前先确认没有页面在用（正文图片地址是浏览器里算的，搜 HTML 不够）
+DROP_IMAGES = {
+    "/nimg/00a4f982c18371.png",  # 2026-12-17 vLLM-GR 转载文换图
+}
+
 
 def notion_image_pages(out):
     """留底里还直接引用 notion.so/image 的页面（图片本地化之前抓的）：Notion 库不公开后这些图读者打不开，要重抓。"""
@@ -368,9 +374,14 @@ def localize_images(nxt, out, prune=False):
     for p in list(out.rglob("*.html")) + list((out / "_next/data").rglob("*.json")):
         refs.update(m.decode() for m in NIMG.findall(p.read_bytes()))
     # 正文图片的本站地址多在浏览器端才算出来，页面文件里不一定有：清单里的全部下载
-    refs |= set(man)
+    drop = DROP_IMAGES - refs
+    if DROP_IMAGES & refs:
+        print(f"::warning::要撤下的图片还有页面在用，保留：{sorted(DROP_IMAGES & refs)}", flush=True)
+    refs |= set(man) - drop
     d = out / "nimg"
     d.mkdir(exist_ok=True)
+    for r in drop:
+        (out / r.lstrip("/")).unlink(missing_ok=True)
     todo = [r for r in refs if not (out / r.lstrip("/")).exists()]
     token, user = os.environ.get("NOTION_TOKEN_V2", ""), os.environ.get("NOTION_ACTIVE_USER", "")
     hdr = {"User-Agent": "Mozilla/5.0 blog-snapshot"}
