@@ -3,15 +3,27 @@ import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-// 订阅框文案（作者 12-19 定稿）：只引导免费订阅，不提付费；日报周报页和长文用同一套
+// 订阅框文案（作者 12-19 换成订阅页新文案）：只引导免费订阅，不提付费；日报周报页和长文用同一套
 const COPY = {
   en: {
     title: 'Subscribe to Recsys Frontier',
-    desc: 'Daily and weekly briefings, essays and series on recommender systems and LLMs, delivered to your inbox. Every paper explained: the method and its online gains. Unsubscribe anytime.'
+    desc: 'Tracking the frontier of recommender systems and AI. Daily and weekly briefings: new papers and industry news every day and every week, each explaining the method and its online gains. Essays and series: one topic explained in depth. New posts arrive in your inbox as soon as they are published.',
+    placeholder: 'Your email',
+    button: 'Subscribe',
+    note: 'Unsubscribe anytime',
+    terms: 'By subscribing you agree to Substack\'s',
+    tos: 'Terms',
+    privacy: 'Privacy Policy'
   },
   zh: {
     title: '订阅 Recsys Frontier',
-    desc: '推荐系统和大模型的日报、周报、长文与连载送到邮箱，每篇论文讲清做法和线上收益。随时退订。'
+    desc: '追踪推荐系统及 AI 领域前沿。日报周报：每天、每周的新论文和业界动态，每篇讲清做法和线上收益。长文与连载：一个专题讲透，新文章第一时间送到邮箱。',
+    placeholder: '输入邮箱',
+    button: '订阅',
+    note: '随时退订',
+    terms: '订阅即表示同意 Substack 的',
+    tos: '使用条款',
+    privacy: '隐私政策'
   }
 }
 
@@ -19,22 +31,19 @@ const COPY = {
 const MIN_BLOCKS = 8
 
 const CSS = `
-.ss-cta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;width:100%;box-sizing:border-box;margin:.75rem 0;padding:14px 18px;border:1px solid #fed7aa;border-left:4px solid #FF6719;border-radius:10px;background:#fff7ed;text-align:left}
-.ss-cta .ss-l{flex:1 1 260px;min-width:0}
-.ss-cta .ss-t{font-weight:700;font-size:15px;color:#111827;line-height:1.5;margin:0}
-.ss-cta .ss-d{font-size:13px;color:#6b7280;line-height:1.5;margin:2px 0 0}
-.ss-cta .ss-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.ss-cta .ss-if{display:block;flex:0 0 100%;width:100%;height:150px;border:0;border-radius:8px;background:#fff;color-scheme:light}
-.ss-cta a.ss-b{display:inline-block;background:#FF6719;color:#fff;font-weight:600;font-size:13px;line-height:1.5;padding:4px 14px;border-radius:999px;text-decoration:none;white-space:nowrap;border:0}
-.ss-cta a.ss-b:hover{background:#E85A0C}
-.ss-cta a.ss-x{font-size:13px;line-height:1.5;color:#B14B43;text-decoration:none;white-space:nowrap;border:0}
-.ss-cta a.ss-x:hover{text-decoration:underline}
-.dark .ss-cta{background:#1f2937;border-color:#374151;border-left-color:#FF6719}
+.ss-cta{display:block;width:100%;box-sizing:border-box;margin:1rem 0;padding:16px 18px 12px;border:1px solid #ececec;border-radius:12px;background:#fff;text-align:left}
+.ss-cta .ss-t{font-weight:700;font-size:16px;color:#111827;line-height:1.5;margin:0}
+.ss-cta .ss-d{font-size:13.5px;color:#6b7280;line-height:1.65;margin:4px 0 12px}
+.ss-cta .ss-n{font-size:12px;color:#9ca3af;line-height:1.5;margin:8px 0 0}
+.ss-cta .ss-n a{color:#9ca3af;text-decoration:underline;text-underline-offset:2px;border:0}
+.ss-cta .ss-n a.ss-x{text-decoration:none}
+.ss-cta .ss-n a.ss-x:hover{color:#6b7280}
+.dark .ss-cta{background:#1f2937;border-color:#374151}
 .dark .ss-cta .ss-t{color:#f3f4f6}
 .dark .ss-cta .ss-d{color:#9ca3af}
-.dark .ss-cta a.ss-x{color:#e8a39d}
 .ss-cta-end .ss-cta{margin:2rem 0 1.5rem}
-@media (max-width:640px){.ss-cta{flex-direction:column;text-align:center;gap:8px;padding:12px 16px}.ss-cta .ss-l{flex:none}.ss-cta .ss-r{justify-content:center;width:100%}}
+.ss-cta .ss-ifw{height:44px;overflow:hidden;border-radius:8px}
+.ss-cta .ss-if{display:block;width:100%;height:150px;margin-top:-22px;border:0;background:#fff;color-scheme:light}
 `
 
 const isHeading = el => /^H[1-4]$/.test(el.tagName) || el.classList.contains('notion-h')
@@ -117,25 +126,30 @@ export default function SubstackSubscribe({ post }) {
   const xiaobotUrl = en ? '' : siteConfig('PAYWALL_XIAOBOT_URL', '')
   const slug = String(post?.slug || '').split('/').pop()
 
-  // 官方嵌入框（12-19 真机实测可订阅，新邮箱会收到确认邮件；无头浏览器提交会被风控 403）
-  // 高度压到 150px 时官方页只显示邮箱框和条款；utm_medium 区分文中 / 文末
+  // B 版：官方嵌入框（12-19 真机实测可订阅），只露出邮箱框和按钮那一行；
+  // 官方条款被裁掉，在下面用自己的小字补上条款和隐私政策链接；utm_medium 区分文中 / 文末
   const embedUrl = pos =>
     `${base}/embed?utm_source=blog&utm_medium=${pos}&utm_campaign=${encodeURIComponent(slug)}`
   const card = (pos, withStyle) => (
     <section id={pos === 'mid' ? 'substack-subscribe' : 'substack-subscribe-end'} className='ss-cta' data-pos={pos}>
       {withStyle && <style>{CSS}</style>}
-      <div className='ss-l'>
-        <p className='ss-t'>{C.title}</p>
-        <p className='ss-d'>{C.desc}</p>
-      </div>
-      <iframe className='ss-if' src={embedUrl(pos)} title={C.title} loading='lazy' scrolling='no' />
-      {xiaobotUrl && (
-        <div className='ss-r'>
-          <a className='ss-x' href={xiaobotUrl} target='_blank' rel='noopener noreferrer'>
-            国内读者：小报童订阅 →
-          </a>
+      <p className='ss-t'>{C.title}</p>
+      <p className='ss-d'>{C.desc}</p>
+        <div className='ss-ifw'>
+          <iframe className='ss-if' src={embedUrl(pos)} title={C.title} loading='lazy' scrolling='no' />
         </div>
-      )}
+        <p className='ss-n'>
+          {C.note} · {C.terms}{' '}
+          <a href='https://substack.com/tos' target='_blank' rel='noopener noreferrer'>{C.tos}</a>
+          {en ? ' and ' : '和'}
+          <a href='https://substack.com/privacy' target='_blank' rel='noopener noreferrer'>{C.privacy}</a>
+          {xiaobotUrl && (
+            <>
+              {' · '}
+              <a className='ss-x' href={xiaobotUrl} target='_blank' rel='noopener noreferrer'>国内读者：小报童订阅 →</a>
+            </>
+          )}
+        </p>
     </section>
   )
   // 文中一个（正文 50% 处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
