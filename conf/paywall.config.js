@@ -37,9 +37,9 @@ module.exports = {
   // 与 Substack 付费权益（publication.paid_subscription_benefits）对齐；作者 2026-11-22 定：不提「九老师」；
   // 2026-12-15 作者定：加研究图谱、归并成 3 条。等待天数按本站实际解锁规则写（日报 2 天、周报 3 天，见上面 PAYWALL_TAGS）
   PAYWALL_BENEFITS: [
-    '长文、日报、周报发布当天读全文，历史文章随时可读，包括付费专区 Premium（免费读者日报要等约 2 天、周报约 3 天）',
+    '长文、日报、周报发布当天读全文，历史文章随时可读，包括付费长文与连载（免费读者日报要等约 2 天、周报约 3 天）',
     '会员专享的研究图谱（kg.recsys-frontier.com）：推荐和大模型论文按话题理成脉络，一线播客访谈拆成卡片',
-    '加入付费读者群（Substack Chat）讨论技术问题，也可以私信咨询职业发展'
+    '付费读者技术与职业咨询：在付费读者群讨论技术问题，也可以私信咨询职业发展'
   ],
   PAYWALL_BUTTON_TEXT: '去 Substack 阅读全文',
   PAYWALL_SUBSCRIBE_TEXT: '去 Substack 订阅',
@@ -56,9 +56,9 @@ module.exports = {
   PAYWALL_TITLE_EN: 'This issue is for paid subscribers',
   PAYWALL_MANUAL_TITLE_EN: 'This article is for paid subscribers',
   PAYWALL_BENEFITS_EN: [
-    'Full access to essays, daily and weekly reports on publication day, plus the complete archive including Premium (free readers wait about 2 days for daily reports and 3 for weekly ones)',
+    'Full access to essays, daily and weekly reports on publication day, plus the complete archive including paid essays and series (free readers wait about 2 days for daily reports and 3 for weekly ones)',
     'Members-only research graph (kg.recsys-frontier.com): papers organized by topic, plus cards distilled from practitioner podcasts',
-    "Join the paid readers' group on Substack Chat for technical discussion, or message me for career advice"
+    "Tech and career advice for paid readers: discuss technical questions in the paid readers' chat, or message me for career advice"
   ],
   PAYWALL_BUTTON_TEXT_EN: 'Read the full issue on Substack',
   PAYWALL_SUBSCRIBE_TEXT_EN: 'Subscribe on Substack'
