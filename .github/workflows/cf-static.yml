@@ -203,5 +203,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           cp cf/static/_headers cf/static/_routes.json cf-out/
+          cp cf/static/robots.txt cf-out/  # 运行时生成的 public/robots.txt 进不了增量留底，固定用这份（12-19）
           [ -f cf-out/_redirects ] || cp cf/static/_redirects cf-out/  # 正常由 incremental.py 生成（含下线页跳转）
           npx --yes wrangler@3 pages deploy cf-out --project-name recsys-blog --branch main --commit-dirty=true

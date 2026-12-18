@@ -541,7 +541,7 @@ const getSEOMeta = (props, router, locale) => {
           ? `${post?.title} | ${siteInfo?.title}`
           : `${siteInfo?.title} | loading`,
         description:
-          DESC_OVERRIDE[post?.slug] || post?.summary || postExcerpt(post) || undefined,
+          DESC_OVERRIDE[String(post?.slug || '').split('/').pop()] || post?.summary || postExcerpt(post) || undefined,
         type: post?.type,
         slug: post?.slug,
         image: post ? firstBodyImage(post) || '/icon-512.png' : `${siteInfo?.pageCover}`,
