@@ -7,15 +7,11 @@ import { createPortal } from 'react-dom'
 const COPY = {
   en: {
     title: 'Subscribe to Recsys Frontier',
-    desc: 'Daily and weekly briefings, essays and series on recommender systems and LLMs, delivered to your inbox. Every paper explained: the method and its online gains. Unsubscribe anytime.',
-    placeholder: 'Your email',
-    button: 'Subscribe'
+    desc: 'Daily and weekly briefings, essays and series on recommender systems and LLMs, delivered to your inbox. Every paper explained: the method and its online gains. Unsubscribe anytime.'
   },
   zh: {
     title: '订阅 Recsys Frontier',
-    desc: '推荐系统和大模型的日报、周报、长文与连载送到邮箱，每篇论文讲清做法和线上收益。随时退订。',
-    placeholder: '输入邮箱',
-    button: '订阅'
+    desc: '推荐系统和大模型的日报、周报、长文与连载送到邮箱，每篇论文讲清做法和线上收益。随时退订。'
   }
 }
 
@@ -28,12 +24,7 @@ const CSS = `
 .ss-cta .ss-t{font-weight:700;font-size:15px;color:#111827;line-height:1.5;margin:0}
 .ss-cta .ss-d{font-size:13px;color:#6b7280;line-height:1.5;margin:2px 0 0}
 .ss-cta .ss-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.ss-cta form.ss-f{display:flex;align-items:stretch;margin:0;border:1px solid #fdba74;border-radius:999px;background:#fff;overflow:hidden;max-width:100%}
-.ss-cta form.ss-f input{flex:1 1 auto;min-width:0;width:190px;border:0;outline:0;background:transparent;padding:4px 12px;font-size:13px;line-height:1.5;color:#111827}
-.ss-cta form.ss-f button{flex:none;border:0;background:#FF6719;color:#fff;font-weight:600;font-size:13px;line-height:1.5;padding:4px 14px;cursor:pointer;white-space:nowrap}
-.ss-cta form.ss-f button:hover{background:#E85A0C}
-.dark .ss-cta form.ss-f{background:#111827;border-color:#4b5563}
-.dark .ss-cta form.ss-f input{color:#f3f4f6}
+.ss-cta .ss-if{display:block;flex:0 0 100%;width:100%;height:150px;border:0;border-radius:8px;background:#fff;color-scheme:light}
 .ss-cta a.ss-b{display:inline-block;background:#FF6719;color:#fff;font-weight:600;font-size:13px;line-height:1.5;padding:4px 14px;border-radius:999px;text-decoration:none;white-space:nowrap;border:0}
 .ss-cta a.ss-b:hover{background:#E85A0C}
 .ss-cta a.ss-x{font-size:13px;line-height:1.5;color:#B14B43;text-decoration:none;white-space:nowrap;border:0}
@@ -43,7 +34,7 @@ const CSS = `
 .dark .ss-cta .ss-d{color:#9ca3af}
 .dark .ss-cta a.ss-x{color:#e8a39d}
 .ss-cta-end .ss-cta{margin:2rem 0 1.5rem}
-@media (max-width:640px){.ss-cta{flex-direction:column;text-align:center;gap:8px;padding:12px 16px}.ss-cta .ss-l{flex:none}.ss-cta .ss-r{justify-content:center;width:100%}.ss-cta form.ss-f{width:100%}.ss-cta form.ss-f input{width:auto}}
+@media (max-width:640px){.ss-cta{flex-direction:column;text-align:center;gap:8px;padding:12px 16px}.ss-cta .ss-l{flex:none}.ss-cta .ss-r{justify-content:center;width:100%}}
 `
 
 const isHeading = el => /^H[1-4]$/.test(el.tagName) || el.classList.contains('notion-h')
@@ -126,15 +117,10 @@ export default function SubstackSubscribe({ post }) {
   const xiaobotUrl = en ? '' : siteConfig('PAYWALL_XIAOBOT_URL', '')
   const slug = String(post?.slug || '').split('/').pop()
 
-  // 填邮箱后打开 Substack 订阅页并预填邮箱，读者在那边点一下确认。
-  // 官方 iframe 嵌入框直接提交会被 Substack 的风控拦（12-19 实测 403），所以走预填跳转；utm_medium 区分文中 / 文末
-  const subUrl = (pos, email) =>
-    `${base}/subscribe?${email ? 'email=' + encodeURIComponent(email) + '&' : ''}utm_source=blog&utm_medium=${pos}&utm_campaign=${encodeURIComponent(slug)}`
-  const onSubmit = pos => e => {
-    e.preventDefault()
-    const email = String(e.currentTarget.elements.email?.value || '').trim()
-    window.open(subUrl(pos, email), '_blank', 'noopener')
-  }
+  // 官方嵌入框（12-19 真机实测可订阅，新邮箱会收到确认邮件；无头浏览器提交会被风控 403）
+  // 高度压到 150px 时官方页只显示邮箱框和条款；utm_medium 区分文中 / 文末
+  const embedUrl = pos =>
+    `${base}/embed?utm_source=blog&utm_medium=${pos}&utm_campaign=${encodeURIComponent(slug)}`
   const card = (pos, withStyle) => (
     <section id={pos === 'mid' ? 'substack-subscribe' : 'substack-subscribe-end'} className='ss-cta' data-pos={pos}>
       {withStyle && <style>{CSS}</style>}
@@ -142,17 +128,14 @@ export default function SubstackSubscribe({ post }) {
         <p className='ss-t'>{C.title}</p>
         <p className='ss-d'>{C.desc}</p>
       </div>
-      <div className='ss-r'>
-        <form className='ss-f' onSubmit={onSubmit(pos)}>
-          <input type='email' name='email' placeholder={C.placeholder} aria-label={C.placeholder} autoComplete='email' />
-          <button type='submit'>{C.button} →</button>
-        </form>
-        {xiaobotUrl && (
+      <iframe className='ss-if' src={embedUrl(pos)} title={C.title} loading='lazy' scrolling='no' />
+      {xiaobotUrl && (
+        <div className='ss-r'>
           <a className='ss-x' href={xiaobotUrl} target='_blank' rel='noopener noreferrer'>
             国内读者：小报童订阅 →
           </a>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   )
   // 文中一个（正文 50% 处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
