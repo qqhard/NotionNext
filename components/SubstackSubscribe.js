@@ -11,6 +11,7 @@ const COPY = {
     placeholder: 'Your email',
     button: 'Subscribe',
     note: 'Unsubscribe anytime',
+    after: 'Submitting your email subscribes you right away. You can close the plan page that opens next.',
     terms: 'By subscribing you agree to Substack\'s',
     tos: 'Terms',
     privacy: 'Privacy Policy'
@@ -21,6 +22,7 @@ const COPY = {
     placeholder: '输入邮箱',
     button: '订阅',
     note: '随时退订',
+    after: '提交邮箱即已订阅，之后弹出的付费方案页可直接关掉',
     terms: '订阅即表示同意 Substack 的',
     tos: '使用条款',
     privacy: '隐私政策'
@@ -42,6 +44,7 @@ const CSS = `
 .dark .ss-cta .ss-t{color:#f3f4f6}
 .dark .ss-cta .ss-d{color:#9ca3af}
 .ss-cta-end .ss-cta{margin:2rem 0 1.5rem}
+.ss-cta .ss-n.ss-a{color:#6b7280;margin-top:6px}
 .ss-cta .ss-ifw{height:44px;overflow:hidden;border-radius:8px}
 .ss-cta .ss-if{display:block;width:100%;height:150px;margin-top:-22px;border:0;background:#fff;color-scheme:light}
 `
@@ -138,6 +141,7 @@ export default function SubstackSubscribe({ post }) {
         <div className='ss-ifw'>
           <iframe className='ss-if' src={embedUrl(pos)} title={C.title} loading='lazy' scrolling='no' />
         </div>
+        <p className='ss-n ss-a'>{C.after}</p>
         <p className='ss-n'>
           {C.note} · {C.terms}{' '}
           <a href='https://substack.com/tos' target='_blank' rel='noopener noreferrer'>{C.tos}</a>
