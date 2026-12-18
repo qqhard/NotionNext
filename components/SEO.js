@@ -5,6 +5,7 @@ import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
 import { isHttpLink, loadExternalResource } from '@/lib/utils'
 import { isNoindexPost } from '@/lib/utils/noindex'
 import { getLangAlternate, langSwitchScript } from '@/lib/utils/langSwitch'
+import { DESC_OVERRIDE, firstBodyImage, postExcerpt } from '@/lib/utils/seoExtra'
 import { getOriginalAuthor } from '@/lib/utils/repost'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
@@ -65,6 +66,13 @@ const SEO = props => {
   }
   if (meta) {
     url = createSiteUrl(url, meta.slug) || url
+    // 英文页的地址带 /en 前缀，canonical 要指回自身（原来缺前缀，指向 404）
+    const isEnLocale =
+      /^en/i.test(router?.locale || '') && router?.locale !== router?.defaultLocale
+    const base = String(LINK || '').replace(/\/+$/, '')
+    if (isEnLocale && url.startsWith(base) && !/^\/en(\/|$)/.test(url.slice(base.length))) {
+      url = base + '/en' + url.slice(base.length)
+    }
     image = getAbsoluteImageUrl(meta.image || '/bg_image.jpg', LINK)
   }
   const TITLE = siteConfig('TITLE')
@@ -537,10 +545,11 @@ const getSEOMeta = (props, router, locale) => {
         title: post
           ? `${post?.title} | ${siteInfo?.title}`
           : `${siteInfo?.title} | loading`,
-        description: post?.summary,
+        description:
+          DESC_OVERRIDE[post?.slug] || post?.summary || postExcerpt(post) || undefined,
         type: post?.type,
         slug: post?.slug,
-        image: post?.pageCoverThumbnail || `${siteInfo?.pageCover}`,
+        image: post ? firstBodyImage(post) || '/icon-512.png' : `${siteInfo?.pageCover}`,
         category,
         tags: post?.tags,
         publishDay: post?.publishDay,
