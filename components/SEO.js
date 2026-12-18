@@ -3,7 +3,6 @@ import { useGlobal } from '@/lib/global'
 import { getPwaConfig } from '@/lib/pwa'
 import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
 import { isHttpLink, loadExternalResource } from '@/lib/utils'
-import { isNoindexPost } from '@/lib/utils/noindex'
 import { getLangAlternate, langSwitchScript } from '@/lib/utils/langSwitch'
 import { DESC_OVERRIDE, firstBodyImage, postExcerpt } from '@/lib/utils/seoExtra'
 import { getOriginalAuthor } from '@/lib/utils/repost'
@@ -164,11 +163,7 @@ const SEO = props => {
       />
       <meta
         name='robots'
-        content={
-          isNoindexPost(post)
-            ? 'noindex, follow'
-            : 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
-        }
+        content='follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
       />
       <meta charSet='UTF-8' />
       <meta name='format-detection' content='telephone=no' />
