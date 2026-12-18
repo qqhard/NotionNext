@@ -1,12 +1,12 @@
 {
-  "name": "NotionNext Blog",
-  "short_name": "NotionNext",
-  "description": "A blog powered by NotionNext",
+  "name": "Recsys Frontier",
+  "short_name": "Recsys Frontier",
+  "description": "推荐系统与 AI 前沿研究",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#1c1b19",
+  "theme_color": "#1c1b19",
   "icons": [
     {
       "src": "/icon-192.png",

@@ -143,6 +143,8 @@ const SEO = props => {
   return (
     <Head>
       <link rel='icon' href={favicon} />
+      <link rel='icon' type='image/png' sizes='32x32' href='/favicon-32.png' />
+      <link rel='apple-touch-icon' sizes='180x180' href='/apple-touch-icon.png' />
       <title>{title}</title>
       <meta
         name='theme-color'
@@ -170,7 +172,6 @@ const SEO = props => {
         <>
           <link rel='manifest' href='/manifest.json' />
           <meta name='application-name' content={pwaConfig.name} />
-          <link rel='apple-touch-icon' href={pwaConfig.icon} />
         </>
       )}
 
@@ -358,7 +359,7 @@ export const generateStructuredData = (
       name: siteInfo?.title,
       logo: {
         '@type': 'ImageObject',
-        url: getAbsoluteImageUrl(siteInfo?.icon, siteUrl)
+        url: getAbsoluteImageUrl('/icon-512.png', siteUrl)
       }
     }
   }
@@ -383,7 +384,7 @@ export const generateStructuredData = (
         name: siteInfo?.title,
         logo: {
           '@type': 'ImageObject',
-          url: getAbsoluteImageUrl(siteInfo?.icon, siteUrl)
+          url: getAbsoluteImageUrl('/icon-512.png', siteUrl)
         }
       },
       mainEntityOfPage: {
