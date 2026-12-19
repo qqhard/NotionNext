@@ -63,7 +63,8 @@ def load_archive(src):
 
 def site_sig(d):
     # 菜单、公告不在这里：它们走 /_global/<locale>.json（write_global），改了不用整站重抓
-    keep = {k: d.get(k) for k in ("siteInfo", "NOTION_CONFIG", "allLinkPages")}
+    # allLinkPages（全站文章列表，只在浏览器端换 Notion 内链用）也走 /_global：每发一篇新文都会变，放在这里会整站重抓（12-19）
+    keep = {k: d.get(k) for k in ("siteInfo", "NOTION_CONFIG")}
     return hashlib.sha256(json.dumps(keep, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -77,6 +78,25 @@ def posts_of(d, pre):
         out[p["id"]] = {"href": h, "edited": p.get("lastEditedDate"), "date": p.get("publishDate"),
                         "category": p.get("category") or "",
                         "tags": [t.get("name") for t in p.get("tagItems") or [] if t.get("name")]}
+    return out
+
+
+def nav_of(d, pre):
+    """每篇文章页里嵌的上一篇/下一篇/推荐文章，算法同 lib/utils/post.js（allPosts 顺序即归档数据的 posts 顺序）。
+    发新文、删文、改标签/标题都会让别的文章页的这几项变，增量时把变了的页一起重抓（12-19）。"""
+    ps = [p for p in d.get("posts") or [] if p.get("type") == "Post" and p.get("status") == "Published"]
+    n = int((d.get("NOTION_CONFIG") or {}).get("POST_RECOMMEND_COUNT") or 6)
+    key = lambda p: (p.get("href"), p.get("title"))
+    out = {}
+    for i, p in enumerate(ps):
+        h = (p.get("href") or "").rstrip("/")
+        if not h.startswith("/"):
+            continue
+        h = h if not pre or h.startswith(pre + "/") else pre + h
+        tags = p.get("tags") or []
+        rec = [key(q) for q in ps if q["id"] != p["id"] and "Post" in (q.get("type") or "")
+               and any(t in (q.get("tags") or []) for t in tags)][:n]
+        out[h] = (key(ps[i - 1] if i > 0 else ps[-1]), key(ps[i + 1] if i + 1 < len(ps) else ps[0]), rec)
     return out
 
 
@@ -168,7 +188,7 @@ def keep_old_reports(prev, out, new, now):
     return kept
 
 
-GLOBAL_KEYS = ("customMenu", "customNav", "notice", "latestPosts", "categoryOptions", "tagOptions")
+GLOBAL_KEYS = ("customMenu", "customNav", "notice", "latestPosts", "categoryOptions", "tagOptions", "allLinkPages")
 
 
 def write_global(out, new):
@@ -539,8 +559,15 @@ def main():
                 for p in n.values():
                     if p["date"] and p["date"] / 1000 > now - 14 * 86400:
                         hit.append(p["href"]); cats.add(p["category"]); tags.update(p["tags"])
+            # 上一篇/下一篇/推荐文章变了的页（30 天前的日报周报除外，和全量时沿用旧页一致）
+            no, nn_ = nav_of(old[loc], pre), nav_of(new[loc], pre)
+            old_rep = {p["href"] for p in n.values() if REPORT.search(p["href"]) and p["date"] and p["date"] / 1000 < now - 30 * 86400}
+            nav_hit = [h for h in nn_ if h in no and no[h] != nn_[h] and h not in old_rep]
+            if nav_hit:
+                hit += nav_hit
             if hit or removed:
                 paths += list_paths(new[loc], pre, cats, tags) + hit
+            print(f"{loc}：上一篇/下一篇/推荐变了 {len(nav_hit)} 篇", flush=True)
             print(f"{loc}：改动/新增 {len(set(hit))} 篇，删除/改名 {len([r for r in removed if r.startswith(pre + '/') or not pre])} 篇，跨天={crossed}", flush=True)
         stale = notion_image_pages(out)
         if stale:
