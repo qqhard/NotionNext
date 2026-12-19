@@ -53,8 +53,14 @@ const isHeading = el => /^H[1-4]$/.test(el.tagName) || el.classList.contains('no
 const headingLevel = el => Number((el.className.match(/(?:^|\s)notion-h([1-4])(?:\s|$)/) || [])[1]) || Number(el.tagName[1]) || 9
 const isBlank = el => el && el.classList.contains('notion-blank')
 
+// 文中框放在正文渲染高度的这个位置（12-19 作者：免费文章目标是吸引订阅；按块数取一半时日报周报前面表格图片多，框落到 70% 处，看着像在末尾）
+const TARGET = 0.4
+// 目标位置上下这个范围内有小标题就放在小标题前
+const WINDOW = 0.1
+
 /**
- * 在正文顶层块里找插入点：50% 处；±15% 内有小标题就放在小标题前；否则放在 50% 处，避免紧跟小标题
+ * 在正文顶层块里找插入点：按渲染高度取 40% 处；±10% 高度内有小标题就放在离目标最近的小标题前；
+ * 否则放在离目标最近的块边界，避免紧跟小标题
  * 小标题前面紧挨着上一级标题时，移到上一级标题之前，不把连续标题隔开
  * 返回要插在它前面的块，找不到（正文太短）返回 null
  */
@@ -62,24 +68,29 @@ function findAnchor(main) {
   const kids = [...main.children].filter(e => !e.classList.contains('notion-viewport') && !e.classList.contains('ss-cta-slot'))
   const n = kids.length
   if (n < MIN_BLOCKS) return null
-  const mid = Math.ceil(n * 0.5)
-  const win = Math.max(2, Math.round(n * 0.15))
-  for (let d = 0; d <= win; d++) {
-    for (const i of [mid + d, mid - d]) {
-      if (i > 0 && i < n && isHeading(kids[i])) {
-        let at = i
-        while (at > 1 && isHeading(kids[at - 1]) && headingLevel(kids[at - 1]) < headingLevel(kids[at])) at--
-        return kids[at]
-      }
+  const y0 = main.getBoundingClientRect().top
+  const h = main.getBoundingClientRect().height || 1
+  const top = i => (kids[i].getBoundingClientRect().top - y0) / h
+  let best = -1
+  let bestD = 9
+  for (let i = 1; i < n; i++) {
+    const d = Math.abs(top(i) - TARGET)
+    if (isHeading(kids[i]) && d <= WINDOW && d < bestD) { best = i; bestD = d }
+  }
+  if (best < 0) {
+    for (let i = 1; i < n; i++) {
+      const d = Math.abs(top(i) - TARGET)
+      if (!isHeading(kids[i - 1]) && d < bestD) { best = i; bestD = d }
     }
   }
-  let at = mid
-  while (at > 1 && isHeading(kids[at - 1])) at--
+  if (best < 0) best = Math.ceil(n * TARGET)
+  let at = best
+  while (at > 1 && isHeading(kids[at - 1]) && (!isHeading(kids[at]) || headingLevel(kids[at - 1]) < headingLevel(kids[at]))) at--
   return kids[at]
 }
 
 /**
- * 订阅横条（作者 2026-12-08 确认样式；12-19 加邮箱框、文末再放一个）：文中放在正文 50% 处，文末再放一个；正文太短时只出文末
+ * 订阅横条（作者 2026-12-08 确认样式；12-19 加邮箱框、文末再放一个）：文中放在正文高度 40% 处，文末再放一个；正文太短时只出文末
  * 锁定中的文章由 SubstackPaywall 负责，这里不出；中文站多一个小报童入口
  */
 export default function SubstackSubscribe({ post }) {
@@ -97,7 +108,8 @@ export default function SubstackSubscribe({ post }) {
     const mount = () => {
       if (cancelled) return
       const main = document.querySelector('#notion-article main.notion-page')
-      if (!main && tries++ < 20) return setTimeout(mount, 150)
+      // 按高度定位，等图片表格撑开再量（最多约 3 秒）
+      if ((!main || document.readyState !== 'complete') && tries++ < 20) return setTimeout(mount, 150)
       const anchor = main && findAnchor(main)
       if (anchor) {
         holder = document.createElement('div')
@@ -156,7 +168,7 @@ export default function SubstackSubscribe({ post }) {
         </p>
     </section>
   )
-  // 文中一个（正文 50% 处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
+  // 文中一个（正文高度 40% 处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
   return (
     <>
       {slot && createPortal(card('mid', true), slot)}
