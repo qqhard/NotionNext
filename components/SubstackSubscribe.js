@@ -52,59 +52,40 @@ const CSS = `
 `
 
 const isHeading = el => /^H[1-4]$/.test(el.tagName) || el.classList.contains('notion-h')
-const headingLevel = el => Number((el.className.match(/(?:^|\s)notion-h([1-4])(?:\s|$)/) || [])[1]) || Number(el.tagName[1]) || 9
 const isList = el => el && /^(UL|OL)$/.test(el.tagName)
 const isBlank = el => el && el.classList.contains('notion-blank')
 
-// 文中框放在正文字数的这个位置（作者 12-19 19:0x 定：按正文字数算，不按高度、不按块数；
-// 原按块数取一半，日报周报前面表格图片多，框落到 70% 处，看着像在末尾）
-const TARGET = 0.5
-// 目标位置上下这个范围（按字数比例）内有小标题就放在小标题前
-const WINDOW = 0.1
-
-// 一个块的正文可见字数：含表格、列表、引用里的字，不含图片、代码块、公式；空白不算
+// 一个块的正文字数：含表格、列表、引用里的字，不含代码块、公式；空白不算
 function textLen(el) {
   if (el.matches('pre, .notion-code, .notion-equation-block')) return 0
   const c = el.cloneNode(true)
-  c.querySelectorAll('pre, .notion-code, .notion-equation, script, style').forEach(x => x.remove())
+  c.querySelectorAll('pre, .notion-code, .notion-equation').forEach(x => x.remove())
   return (c.textContent || '').replace(/\s+/g, '').length
 }
 
 /**
- * 在正文顶层块里找插入点：累计正文字数到一半处；±10% 字数内有小标题就放在离目标最近的小标题前；
- * 否则放在离目标最近的块边界，避免紧跟小标题、不切断连续列表（表格、代码块本身是整块）
- * 小标题前面紧挨着上一级标题时，移到上一级标题之前，不把连续标题隔开
- * 返回要插在它前面的块，找不到（正文太短）返回 null
+ * 找文中框的插入点（作者 12-19 19:0x 定，最简单的做法）：遍历正文顶层块累加字数，插在累计过半的那个块之后（这个块很长时取前后离一半近的一边）；
+ * 落在连续列表中间就挪到列表后面；正好落在小标题后就放到小标题前。返回要插在它前面的块；正文太短或插不进中间返回 null
  */
 function findAnchor(main) {
   const kids = [...main.children].filter(e => !e.classList.contains('notion-viewport') && !e.classList.contains('ss-cta-slot'))
-  const n = kids.length
-  if (n < MIN_BLOCKS) return null
+  if (kids.length < MIN_BLOCKS) return null
   const lens = kids.map(textLen)
-  const total = lens.reduce((x, y) => x + y, 0) || 1
-  const before = [0]
-  for (let i = 0; i < n; i++) before.push(before[i] + lens[i])
-  const at0 = i => before[i] / total
-  let best = -1
-  let bestD = 9
-  for (let i = 1; i < n; i++) {
-    const d = Math.abs(at0(i) - TARGET)
-    if (isHeading(kids[i]) && d <= WINDOW && d < bestD) { best = i; bestD = d }
-  }
-  if (best < 0) {
-    for (let i = 1; i < n; i++) {
-      const d = Math.abs(at0(i) - TARGET)
-      if (!isHeading(kids[i - 1]) && !(isList(kids[i - 1]) && isList(kids[i])) && d < bestD) { best = i; bestD = d }
-    }
-  }
-  if (best < 0) best = Math.ceil(n * TARGET)
-  let at = best
-  while (at > 1 && isHeading(kids[at - 1]) && (!isHeading(kids[at]) || headingLevel(kids[at - 1]) < headingLevel(kids[at]))) at--
-  return kids[at]
+  const half = lens.reduce((x, y) => x + y, 0) / 2
+  let sum = 0
+  let i = 0
+  while (i < kids.length && (sum += lens[i]) < half) i++
+  // 过半的那个块很长时，插在它前面还是后面，取离一半近的一边
+  if (i > 0 && sum - half > half - (sum - lens[i])) i--
+  i++
+  while (i < kids.length && isList(kids[i - 1]) && isList(kids[i])) i++
+  // 过半的块正好是小标题时，框放到小标题前面，不把标题和它的正文隔开
+  if (i < kids.length && isHeading(kids[i - 1])) i--
+  return kids[i] || null
 }
 
 /**
- * 订阅横条（作者 2026-12-08 确认样式；12-19 加邮箱框、文末再放一个）：文中放在正文字数 50% 处，文末再放一个；正文太短时只出文末
+ * 订阅横条（作者 2026-12-08 确认样式；12-19 加邮箱框、文末再放一个）：文中放在正文字数过半处，文末再放一个；正文太短时只出文末
  * 锁定中的文章由 SubstackPaywall 负责，这里不出；中文站多一个小报童入口
  */
 export default function SubstackSubscribe({ post }) {
@@ -181,7 +162,7 @@ export default function SubstackSubscribe({ post }) {
         </p>
     </section>
   )
-  // 文中一个（正文字数 50% 处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
+  // 文中一个（正文字数过半处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
   return (
     <>
       {slot && createPortal(card('mid', true), slot)}
