@@ -470,8 +470,10 @@ def main():
     now = time.time()
 
     full = a.full or not (out / "_build_id").exists() or (out / "_build_id").read_text().strip() != build_id
-    # 拿最新数据：先让归档页用 Notion 最新数据重新生成
-    revalidate(a.base, ["/archive", "/en/archive"], invalidate=True)
+    # 拿最新数据：先让归档页用 Notion 最新数据重新生成。
+    # 刚编译完（--fresh-build）时归档页和缓存里的整库数据就是本次编译刚拉的，不再清缓存重拉（12-19：整库每次构建只拉一次）
+    if not a.fresh_build:
+        revalidate(a.base, ["/archive", "/en/archive"], invalidate=True)
     new, old = {}, {}
     for loc, pre in LOCS:
         st, body, _ = S.get(a.base + S.data_url(build_id, f"{pre}/archive"), data_req=True)
