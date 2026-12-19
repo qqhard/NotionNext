@@ -149,8 +149,13 @@ def keep_old_reports(prev, out, new, now):
                 continue
             if not b or b["edited"] != p["edited"] or b["href"] != p["href"]:
                 continue
-            files = [S.html_file(prev, p["href"]), prev / S.data_url(old_bid, p["href"]).lstrip("/")]
-            if not all(x.exists() for x in files):
+            html = S.html_file(prev, p["href"])
+            if not html.exists():
+                continue
+            # 上一轮沿用下来的页面，数据文件还在更早那次编译的 buildId 目录里：按页面自己引用的 buildId 找（12-19 修）
+            m = re.search(rb'"buildId":"([^"]+)"', html.read_bytes())
+            files = [html, prev / S.data_url(m.group(1).decode() if m else old_bid, p["href"]).lstrip("/")]
+            if not files[1].exists():
                 continue
             if b"notion.so/image/" in files[0].read_bytes():  # 图片本地化之前的旧页面，重抓
                 continue
