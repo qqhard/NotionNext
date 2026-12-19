@@ -56,14 +56,23 @@ const headingLevel = el => Number((el.className.match(/(?:^|\s)notion-h([1-4])(?
 const isList = el => el && /^(UL|OL)$/.test(el.tagName)
 const isBlank = el => el && el.classList.contains('notion-blank')
 
-// 文中框放在正文渲染高度的这个位置（作者 12-19 定 50%；原按块数取一半，日报周报前面表格图片多，框落到 70% 处，看着像在末尾）
+// 文中框放在正文字数的这个位置（作者 12-19 19:0x 定：按正文字数算，不按高度、不按块数；
+// 原按块数取一半，日报周报前面表格图片多，框落到 70% 处，看着像在末尾）
 const TARGET = 0.5
-// 目标位置上下这个范围内有小标题就放在小标题前
+// 目标位置上下这个范围（按字数比例）内有小标题就放在小标题前
 const WINDOW = 0.1
 
+// 一个块的正文可见字数：含表格、列表、引用里的字，不含图片、代码块、公式；空白不算
+function textLen(el) {
+  if (el.matches('pre, .notion-code, .notion-equation-block')) return 0
+  const c = el.cloneNode(true)
+  c.querySelectorAll('pre, .notion-code, .notion-equation, script, style').forEach(x => x.remove())
+  return (c.textContent || '').replace(/\s+/g, '').length
+}
+
 /**
- * 在正文顶层块里找插入点：按渲染高度取 50% 处；±10% 高度内有小标题就放在离目标最近的小标题前；
- * 否则放在离目标最近的块边界，避免紧跟小标题、不切断连续列表
+ * 在正文顶层块里找插入点：累计正文字数到一半处；±10% 字数内有小标题就放在离目标最近的小标题前；
+ * 否则放在离目标最近的块边界，避免紧跟小标题、不切断连续列表（表格、代码块本身是整块）
  * 小标题前面紧挨着上一级标题时，移到上一级标题之前，不把连续标题隔开
  * 返回要插在它前面的块，找不到（正文太短）返回 null
  */
@@ -71,18 +80,20 @@ function findAnchor(main) {
   const kids = [...main.children].filter(e => !e.classList.contains('notion-viewport') && !e.classList.contains('ss-cta-slot'))
   const n = kids.length
   if (n < MIN_BLOCKS) return null
-  const y0 = main.getBoundingClientRect().top
-  const h = main.getBoundingClientRect().height || 1
-  const top = i => (kids[i].getBoundingClientRect().top - y0) / h
+  const lens = kids.map(textLen)
+  const total = lens.reduce((x, y) => x + y, 0) || 1
+  const before = [0]
+  for (let i = 0; i < n; i++) before.push(before[i] + lens[i])
+  const at0 = i => before[i] / total
   let best = -1
   let bestD = 9
   for (let i = 1; i < n; i++) {
-    const d = Math.abs(top(i) - TARGET)
+    const d = Math.abs(at0(i) - TARGET)
     if (isHeading(kids[i]) && d <= WINDOW && d < bestD) { best = i; bestD = d }
   }
   if (best < 0) {
     for (let i = 1; i < n; i++) {
-      const d = Math.abs(top(i) - TARGET)
+      const d = Math.abs(at0(i) - TARGET)
       if (!isHeading(kids[i - 1]) && !(isList(kids[i - 1]) && isList(kids[i])) && d < bestD) { best = i; bestD = d }
     }
   }
@@ -93,7 +104,7 @@ function findAnchor(main) {
 }
 
 /**
- * 订阅横条（作者 2026-12-08 确认样式；12-19 加邮箱框、文末再放一个）：文中放在正文高度 50% 处，文末再放一个；正文太短时只出文末
+ * 订阅横条（作者 2026-12-08 确认样式；12-19 加邮箱框、文末再放一个）：文中放在正文字数 50% 处，文末再放一个；正文太短时只出文末
  * 锁定中的文章由 SubstackPaywall 负责，这里不出；中文站多一个小报童入口
  */
 export default function SubstackSubscribe({ post }) {
@@ -111,8 +122,7 @@ export default function SubstackSubscribe({ post }) {
     const mount = () => {
       if (cancelled) return
       const main = document.querySelector('#notion-article main.notion-page')
-      // 按高度定位，等图片表格撑开再量（最多约 3 秒）
-      if ((!main || document.readyState !== 'complete') && tries++ < 20) return setTimeout(mount, 150)
+      if (!main && tries++ < 20) return setTimeout(mount, 150)
       const anchor = main && findAnchor(main)
       if (anchor) {
         holder = document.createElement('div')
@@ -171,7 +181,7 @@ export default function SubstackSubscribe({ post }) {
         </p>
     </section>
   )
-  // 文中一个（正文高度 50% 处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
+  // 文中一个（正文字数 50% 处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个
   return (
     <>
       {slot && createPortal(card('mid', true), slot)}
