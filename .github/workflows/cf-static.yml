@@ -135,6 +135,10 @@ jobs:
       - name: 读编译配置
         run: grep -E '^[A-Z_]+=' cf/build.env >> "$GITHUB_ENV"
 
+      # 2026-12-19：开了运行时缓存（cf/build.env ENABLE_CACHE），缓存只在本次构建内有效，开始前清空，不让旧 Notion 数据带进来
+      - name: 清空 Notion 数据缓存
+        run: rm -rf "$NOTION_NEXT_NOTION_CACHE_DIR" .next/cache/notion
+
       # 编译留底按博客源码的哈希存：只改工作流、cf/ 脚本、文档的提交不重新编译，也就不用整站重抓
       - name: 取编译留底
         id: next-cache
