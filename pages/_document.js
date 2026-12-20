@@ -40,12 +40,14 @@ const darkModeScript = `
 class MyDocument extends Document {
   static async getInitialProps(ctx) {
     const initialProps = await Document.getInitialProps(ctx)
-    return { ...initialProps }
+    // 英文站（/en 下，i18n locale 为 en）输出 lang="en"，中文站沿用 BLOG.LANG（主会话 12-20 定）
+    const isEn = /^en/i.test(ctx.locale || '') && ctx.locale !== ctx.defaultLocale
+    return { ...initialProps, htmlLang: isEn ? 'en' : BLOG.LANG }
   }
 
   render() {
     return (
-      <Html lang={BLOG.LANG}>
+      <Html lang={this.props.htmlLang || BLOG.LANG}>
         <Head>
           <link rel='preconnect' href='https://images.unsplash.com' />
           <link rel='dns-prefetch' href='//images.unsplash.com' />
