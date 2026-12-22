@@ -92,3 +92,18 @@ it('links the Xiaobot button to the post, or to the column when there is no post
   render(<SubstackPaywall post={{ paywall: { ...paywall, xiaobotUrl: '' } }} />)
   expect(screen.getByRole('link', { name: '去小报童阅读全文' })).toHaveAttribute('href', 'https://xiaobot.net/p/aisignal')
 })
+
+it('shows Inkstack as the second button and keeps Xiaobot as a small line for old subscribers', () => {
+  const xiaobotUrl = 'https://xiaobot.net/post/abc'
+  const inkstackUrl = 'https://theinkstack.com/@recsys-frontier/p/e05?utm_source=blog'
+  const paywall = { freeAt, url: 'https://x.test', isPost: true, inkstackUrl, xiaobotUrl }
+  const { unmount } = render(<SubstackPaywall post={{ paywall }} />)
+  expect(screen.getByRole('link', { name: '去墨栈阅读全文' })).toHaveAttribute('href', inkstackUrl)
+  expect(screen.getByRole('link', { name: '小报童老订户：继续在小报童阅读' })).toHaveAttribute('href', xiaobotUrl)
+  expect(screen.queryByRole('link', { name: '去小报童阅读全文' })).toBeNull()
+  unmount()
+  useRouter.mockReturnValue({ locale: 'en' })
+  const { container } = render(<SubstackPaywall post={{ paywall }} />)
+  expect(container.innerHTML).not.toMatch(/theinkstack|xiaobot/)
+  useRouter.mockReturnValue({ locale: 'zh-CN' })
+})

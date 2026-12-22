@@ -43,7 +43,13 @@ module.exports = {
   ],
   PAYWALL_BUTTON_TEXT: '去 Substack 阅读全文',
   PAYWALL_SUBSCRIBE_TEXT: '去 Substack 订阅',
-  // 国内读者翻不了墙：Substack 按钮下方再放小报童专栏（内容与 Substack 同步），留空则不显示
+  // 国内读者打不开 Substack：下方再放墨栈的同一篇（2026-12-23 换下小报童）。Notion 数据库的 inkstack 列（URL）由墨栈发布流程回填；
+  // 这一列没填的文章退回小报童按钮，不跳墨栈首页
+  PAYWALL_INKSTACK_PROPERTY:
+    process.env.NEXT_PUBLIC_PAYWALL_INKSTACK_PROPERTY || 'inkstack',
+  PAYWALL_INKSTACK_TEXT: '去墨栈阅读全文',
+  PAYWALL_XIAOBOT_LEGACY_TEXT: '小报童老订户：继续在小报童阅读',
+  // 小报童专栏（内容与 Substack 同步），留空则不显示
   PAYWALL_XIAOBOT_URL:
     process.env.NEXT_PUBLIC_PAYWALL_XIAOBOT_URL || 'https://xiaobot.net/p/aisignal',
   // Notion 数据库里记录小报童文章链接的列名（URL 类型）；有链接时按钮直接跳到那一篇，没有才跳专栏
@@ -52,7 +58,7 @@ module.exports = {
   PAYWALL_XIAOBOT_TEXT: '去小报童阅读全文',
   PAYWALL_XIAOBOT_HINT: '国内读者打不开 Substack？',
 
-  // 英文站（locale 以 en 开头）的卡片文案，与上面中文一一对应；英文站不放小报童入口
+  // 英文站（locale 以 en 开头）的卡片文案，与上面中文一一对应；英文站不放墨栈和小报童入口
   PAYWALL_TITLE_EN: 'This issue is for paid subscribers',
   PAYWALL_MANUAL_TITLE_EN: 'This article is for paid subscribers',
   PAYWALL_BENEFITS_EN: [

@@ -12,7 +12,7 @@ const withEllipsis = text =>
 /**
  * 付费锁定期内放在放出的正文下方：订阅卡片（权益、跳转 Substack、免费开放日期、已免费往期）
  * 没有放出正文时（拉取失败或全文太短）先显示摘要
- * 文案跟随站点语言：英文站用 PAYWALL_*_EN，且不放小报童入口
+ * 文案跟随站点语言：英文站用 PAYWALL_*_EN，且不放墨栈和小报童入口
  */
 export default function SubstackPaywall({ post }) {
   const en = /^en/i.test(useRouter()?.locale || '')
@@ -25,6 +25,8 @@ export default function SubstackPaywall({ post }) {
   const buttonText = paywall.isPost
     ? text('PAYWALL_BUTTON_TEXT', '去 Substack 阅读全文', 'Read the full issue on Substack')
     : text('PAYWALL_SUBSCRIBE_TEXT', '去 Substack 订阅', 'Subscribe on Substack')
+  // 国内入口：有墨栈单篇就放墨栈按钮，小报童退成一行小字；墨栈没有这一篇时仍是小报童按钮
+  const inkstackUrl = en ? '' : paywall.inkstackUrl || ''
   const xiaobotUrl = en ? '' : paywall.xiaobotUrl || siteConfig('PAYWALL_XIAOBOT_URL', '')
 
   return (
@@ -74,21 +76,30 @@ export default function SubstackPaywall({ post }) {
           </div>
         )}
 
-        {xiaobotUrl && (
+        {(inkstackUrl || xiaobotUrl) && (
           <div className='mt-4'>
             <p className='mb-2 text-xs text-gray-400'>
               {siteConfig('PAYWALL_XIAOBOT_HINT', '国内读者打不开 Substack？')}
             </p>
             <a
-              href={xiaobotUrl}
+              href={inkstackUrl || xiaobotUrl}
               // 描边色用内联样式：border-[#…] 任意值类在本主题的 Tailwind 构建里不生效，会退回灰色
               style={{ borderColor: '#B14B43' }}
               target='_blank'
               rel='noopener noreferrer'
               className='inline-flex items-center gap-2 rounded-full border border-[#B14B43] bg-white px-8 py-3 text-base font-semibold text-[#B14B43] transition hover:-translate-y-0.5 hover:bg-red-50 dark:bg-transparent dark:hover:bg-gray-700'>
-              {siteConfig('PAYWALL_XIAOBOT_TEXT', '去小报童阅读全文')}
+              {inkstackUrl
+                ? siteConfig('PAYWALL_INKSTACK_TEXT', '去墨栈阅读全文')
+                : siteConfig('PAYWALL_XIAOBOT_TEXT', '去小报童阅读全文')}
               <i className='fas fa-arrow-right text-sm' />
             </a>
+            {inkstackUrl && xiaobotUrl && (
+              <p className='mt-4 text-xs text-gray-400'>
+                <a href={xiaobotUrl} target='_blank' rel='noopener noreferrer' className='underline underline-offset-4 hover:text-gray-600 dark:hover:text-gray-200'>
+                  {siteConfig('PAYWALL_XIAOBOT_LEGACY_TEXT', '小报童老订户：继续在小报童阅读')}
+                </a>
+              </p>
+            )}
           </div>
         )}
 
