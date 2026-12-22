@@ -38,7 +38,7 @@ const CSS = `
 .ss-cta .ss-d{font-size:13.5px;color:#6b7280;line-height:1.65;margin:4px 0 12px}
 .ss-cta .ss-n{font-size:12px;color:#9ca3af;line-height:1.5;margin:8px 0 0}
 .ss-cta .ss-n a{color:#9ca3af;text-decoration:underline;text-underline-offset:2px;border:0}
-/* 小报童引导：作者 12-19 嫌不明显，粗体 + 和订阅按钮同系的橙色 */
+/* 国内入口：作者 12-19 嫌不明显，粗体 + 和订阅按钮同系的橙色 */
 .ss-cta .ss-n a.ss-x{text-decoration:none;font-weight:700;color:#ea580c;font-size:13px}
 .ss-cta .ss-n a.ss-x:hover{color:#c2410c}
 .dark .ss-cta .ss-n a.ss-x{color:#fb923c}
@@ -86,7 +86,7 @@ function findAnchor(main) {
 
 /**
  * 订阅横条（作者 2026-12-08 确认样式；12-19 加邮箱框、文末再放一个）：文中放在正文字数过半处，文末再放一个；正文太短时只出文末
- * 锁定中的文章由 SubstackPaywall 负责，这里不出；中文站多一个小报童入口
+ * 锁定中的文章由 SubstackPaywall 负责，这里不出；中文站多一个墨栈入口
  */
 export default function SubstackSubscribe({ post }) {
   const en = /^en/i.test(useRouter()?.locale || '')
@@ -132,7 +132,7 @@ export default function SubstackSubscribe({ post }) {
   const base = String(siteConfig('PAYWALL_SUBSTACK_URL', 'https://recsysfrontier.substack.com') || '').replace(/\/+$/, '')
   if (!base) return null
   const C = COPY[en ? 'en' : 'zh']
-  const xiaobotUrl = en ? '' : siteConfig('PAYWALL_XIAOBOT_URL', '')
+  const inkstackUrl = en ? '' : siteConfig('PAYWALL_INKSTACK_SUBSCRIBE_URL', '')
   const slug = String(post?.slug || '').split('/').pop()
 
   // B 版：官方嵌入框（12-19 真机实测可订阅），只露出邮箱框和按钮那一行；
@@ -153,10 +153,10 @@ export default function SubstackSubscribe({ post }) {
           <a href='https://substack.com/tos' target='_blank' rel='noopener noreferrer'>{C.tos}</a>
           {en ? ' and ' : '和'}
           <a href='https://substack.com/privacy' target='_blank' rel='noopener noreferrer'>{C.privacy}</a>
-          {xiaobotUrl && (
+          {inkstackUrl && (
             <>
               {' · '}
-              <a className='ss-x' href={xiaobotUrl} target='_blank' rel='noopener noreferrer'>国内读者：小报童订阅 →</a>
+              <a className='ss-x' href={inkstackUrl} target='_blank' rel='noopener noreferrer'>国内读者：墨栈订阅 →</a>
             </>
           )}
         </p>

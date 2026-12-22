@@ -47,6 +47,10 @@ module.exports = {
   // 这一列没填的文章退回小报童按钮，不跳墨栈首页
   PAYWALL_INKSTACK_PROPERTY:
     process.env.NEXT_PUBLIC_PAYWALL_INKSTACK_PROPERTY || 'inkstack',
+  // 免费文章订阅卡里“国内读者”的入口：墨栈专栏订阅页，留空则不显示
+  PAYWALL_INKSTACK_SUBSCRIBE_URL:
+    process.env.NEXT_PUBLIC_PAYWALL_INKSTACK_SUBSCRIBE_URL ||
+    'https://theinkstack.com/@recsys-frontier/subscribe?utm_source=blog',
   PAYWALL_INKSTACK_TEXT: '去墨栈阅读全文',
   PAYWALL_XIAOBOT_LEGACY_TEXT: '小报童老订户：继续在小报童阅读',
   // 小报童专栏（内容与 Substack 同步），留空则不显示
