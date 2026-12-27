@@ -1,4 +1,6 @@
+import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
+import { memberHref } from '@/lib/utils/member'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -47,6 +49,11 @@ const CSS = `
 .dark .ss-cta .ss-d{color:#9ca3af}
 .ss-cta-end .ss-cta{margin:2rem 0 1.5rem}
 .ss-cta .ss-n.ss-a{color:#6b7280;margin-top:6px}
+/* 文末卡片底部的会员权益入口（作者 2026-12-27）：和订阅卡合在一起，不另起一张 */
+.ss-cta .ss-m{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px -18px -12px;padding:10px 18px;border-top:1px solid #ffedd5;background:#fff7ed;border-radius:0 0 12px 12px;font-size:13px;line-height:1.55;color:#374151}
+.ss-cta .ss-m a{flex:none;font-weight:700;color:#ea580c;text-decoration:none;border:0}
+.dark .ss-cta .ss-m{background:#374151;border-color:#4b5563;color:#e5e7eb}
+.dark .ss-cta .ss-m a{color:#fb923c}
 .ss-cta .ss-ifw{height:44px;overflow:hidden;border-radius:8px}
 .ss-cta .ss-if{display:block;width:100%;height:150px;margin-top:-22px;border:0;background:#fff;color-scheme:light}
 `
@@ -160,6 +167,12 @@ export default function SubstackSubscribe({ post }) {
             </>
           )}
         </p>
+        {pos === 'end' && !en && (
+          <div className='ss-m'>
+            <span>付费会员当天读全文，还能用研究图谱和拾音</span>
+            <SmartLink href={memberHref('article')}>看会员权益 →</SmartLink>
+          </div>
+        )}
     </section>
   )
   // 文中一个（正文字数过半处）+ 文末一个（正文结束后、评论区之前）；正文太短插不进中间时只出文末那个

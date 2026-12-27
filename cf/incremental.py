@@ -278,7 +278,7 @@ def write_sitemap(out, new):
         d = new[loc]
         link = ((d.get("siteInfo") or {}).get("link") or "https://blog.recsys-frontier.com").rstrip("/")
         today = datetime.datetime.now(BJT).date().isoformat()
-        for path in (pre or "/", f"{pre}/archive", f"{pre}/category", f"{pre}/tag"):
+        for path in (pre or "/", f"{pre}/archive", f"{pre}/category", f"{pre}/tag", *([] if pre else ["/member"])):
             urls[link + (path if path != "/" else "")] = today
         for p in posts_of(d, pre).values():
             day = bjt_day(p["edited"]) or today
@@ -506,7 +506,7 @@ def main():
         shutil.copytree(Path(a.public), out, dirs_exist_ok=True)
         st, body, _ = S.get(a.base + "/__snapshot_404__")
         (out / "404.html").write_bytes(body)
-        paths = ["/", "/en", "/search", "/en/search"]
+        paths = ["/", "/en", "/search", "/en/search", "/member"]
         for loc, pre in LOCS:
             paths += list_paths(new[loc], pre, set(), set(), all_lists=True)
             paths += [p["href"] for p in posts_of(new[loc], pre).values()]
