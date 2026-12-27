@@ -14,14 +14,13 @@ const client = ua =>
         : /bot|crawl|spider|preview|curl|wget|python|headless/i.test(ua) ? 'bot'
           : 'desktop_browser'
 
-export async function record(env, from, request) {
+async function record(env, from, request) {
   if (!env.RL) return
   let ref = ''
   try { ref = new URL(request.headers.get('referer') || '').hostname } catch (e) {}
   await env.RL.prepare('CREATE TABLE IF NOT EXISTS go_clicks (ts INTEGER, src TEXT, client TEXT, ref TEXT)').run()
   await env.RL.prepare('INSERT INTO go_clicks VALUES (?, ?, ?, ?)')
-    // 预览站的点击加前缀，不混进正式数
-    .bind(Date.now(), (new URL(request.url).hostname.endsWith('.pages.dev') ? 'preview_' : '') + (from || ''), client(request.headers.get('user-agent') || ''), ref.slice(0, 100)).run()
+    .bind(Date.now(), from || '', client(request.headers.get('user-agent') || ''), ref.slice(0, 100)).run()
 }
 
 export function onRequest({ request, env, waitUntil }) {

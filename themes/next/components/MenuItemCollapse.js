@@ -25,13 +25,13 @@ export const MenuItemCollapse = props => {
   return (
     <>
       <div
-        className={`px-5 py-2 w-full text-left duration-200  hover:bg-gray-700 hover:text-white not:last-child:border-b-0 border-b dark:bg-hexo-black-gray dark:border-black ${link?.highlight ? 'bg-orange-50 font-semibold text-[#FF6719]' : ''}`}
+        className='px-5 py-2 w-full text-left duration-200  hover:bg-gray-700 hover:text-white not:last-child:border-b-0 border-b dark:bg-hexo-black-gray dark:border-black'
         onClick={toggleShow}>
         {!hasSubMenu && (
           <SmartLink
             href={link?.href}
             target={link?.target}
-            className={`w-full my-auto items-center justify-between flex ${link?.highlight ? '' : 'dark:text-gray-200'}`}>
+            className='w-full my-auto items-center justify-between flex   dark:text-gray-200 '>
             <div>
               <div className={`${link.icon} text-center w-4 mr-4`} />
               {link.name}

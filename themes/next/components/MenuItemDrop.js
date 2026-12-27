@@ -9,7 +9,7 @@ export const MenuItemDrop = ({ link }) => {
     <li
       onMouseOver={() => changeShow(true)}
       onMouseOut={() => changeShow(false)}
-      className={`relative py-1.5 px-5 duration-300 text-base justify-between hover:bg-gray-700 hover:text-white hover:shadow-lg cursor-pointer flex flex-nowrap items-center ${link?.highlight ? 'bg-orange-50 font-semibold text-[#FF6719] dark:bg-gray-800' : 'font-light'}`}>
+      className='relative py-1.5 px-5 duration-300 text-base justify-between hover:bg-gray-700 hover:text-white hover:shadow-lg cursor-pointer font-light flex flex-nowrap items-center '>
       {!hasSubMenu && (
         <SmartLink
           href={link?.href}
