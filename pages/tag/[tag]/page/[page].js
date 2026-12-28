@@ -25,6 +25,14 @@ export async function getStaticProps({ params: { tag, page }, locale }) {
     POSTS_PER_PAGE * page
   )
 
+  // 超出总页数的分页没有文章，返回 404，避免被搜索引擎当成软 404
+  if (!props.posts?.length) {
+    return {
+      notFound: true,
+      revalidate: process.env.EXPORT ? undefined : getListRevalidate(props)
+    }
+  }
+
   props.tag = tag
   props.page = page
   delete props.allPages

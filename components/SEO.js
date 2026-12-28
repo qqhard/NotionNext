@@ -434,6 +434,10 @@ const getIsoTime = value => {
   return date.toISOString()
 }
 
+/** 分类、标签的翻页：第 2 页起规范网址指向自己，第 1 页归到列表首页 */
+const listPageSlug = (base, page) =>
+  Number(page) > 1 ? `${base}/page/${page}` : base
+
 /**
  * 获取SEO信息
  * @param {*} props
@@ -481,7 +485,7 @@ const getSEOMeta = (props, router, locale) => {
       return {
         title: `${category} | ${locale.COMMON.CATEGORY} | ${siteInfo?.title}`,
         description: `${siteInfo?.description}`,
-        slug: 'category/' + category,
+        slug: listPageSlug('category/' + category, page),
         image: `${siteInfo?.pageCover}`,
         type: 'website'
       }
@@ -491,7 +495,7 @@ const getSEOMeta = (props, router, locale) => {
         title: `${tag} | ${locale.COMMON.TAGS} | ${siteInfo?.title}`,
         description: `${siteInfo?.description}`,
         image: `${siteInfo?.pageCover}`,
-        slug: 'tag/' + tag,
+        slug: listPageSlug('tag/' + tag, page),
         type: 'website'
       }
     case '/search':

@@ -15,9 +15,9 @@ export default function Category(props) {
   return <DynamicLayout theme={theme} layoutName='LayoutPostList' {...props} />
 }
 
-export async function getStaticProps({ params: { category, page } }) {
+export async function getStaticProps({ params: { category, page }, locale }) {
   const from = 'category-page-props'
-  let props = await fetchGlobalAllData({ from })
+  let props = await fetchGlobalAllData({ from, locale })
 
   // 过滤状态类型
   props.posts = props.allPages
@@ -31,6 +31,14 @@ export async function getStaticProps({ params: { category, page } }) {
     POSTS_PER_PAGE * (page - 1),
     POSTS_PER_PAGE * page
   )
+
+  // 超出总页数的分页没有文章，返回 404，避免被搜索引擎当成软 404
+  if (!props.posts?.length) {
+    return {
+      notFound: true,
+      revalidate: process.env.EXPORT ? undefined : getListRevalidate(props)
+    }
+  }
 
   delete props.allPages
   props.page = page

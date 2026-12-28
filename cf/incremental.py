@@ -306,13 +306,16 @@ def write_redirects(out, new):
         return t in live or not t.split("?")[0].removeprefix("/en").startswith("/article/")
     for l in (here / "static" / "gone-redirects.tsv").read_text().splitlines():
         a, b = l.split("\t")
-        if a not in live and a not in srcs and ok_target(b):
+        # 列表翻页会随文章增多又有内容（如 /page/29），已抓到页面的地址也不跳（12-28）
+        if a not in live and a not in srcs and ok_target(b) and not S.html_file(out, urllib.parse.unquote(a)).exists():
             lines.append(f"{a} {b} 301"); srcs.add(a)
     for h in sorted(live):
         if h.startswith("/en/article/"):
             a = h[3:]
             if a not in live and a not in srcs:
                 lines.append(f"{a} {h} 301"); srcs.add(a)
+    # Cloudflare 从第一条带 * 的规则起，后面全按通配规则算，只认 100 条：通配规则放最后，前面的普通规则上限 2000 条（12-28）
+    lines.sort(key=lambda l: "*" in l.split()[0])
     txt = "\n".join(lines) + "\n"
     # 旧 /search/<关键词> 地址的跳转页（_redirects 里 200 改写到它，页内脚本跳到 /search?s=<关键词>）
     go, go_out = here / "static" / "search-go.html", out / "search-go.html"
@@ -351,6 +354,7 @@ def notion_image_pages(out):
 
 # 主题布局加载时的占位（themes/theme.js 的 LayoutLoading / IndexLayoutLoading）
 SHELL_MARK = b"bg-[#f6f6f1] dark:bg-black"
+FALLBACK_MARK = b'"isFallback":true'  # 编译时没预生成的页（英文分类、标签、翻页），第一次访问拿到的是没数据的占位页，标题是 undefined
 
 
 def shell_pages(out):
@@ -361,7 +365,8 @@ def shell_pages(out):
         rel = f.relative_to(out).as_posix()
         if rel.startswith("_next/") or rel == "404.html":
             continue
-        if SHELL_MARK in re.sub(rb"<script.*?</script>", b"", f.read_bytes(), flags=re.S):
+        b = f.read_bytes()
+        if FALLBACK_MARK in b or SHELL_MARK in re.sub(rb"<script.*?</script>", b"", b, flags=re.S):
             p = "/" + rel[:-5]
             res.append("/" if p == "/index" else p)
     return sorted(res)
