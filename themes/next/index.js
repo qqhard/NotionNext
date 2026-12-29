@@ -14,6 +14,8 @@ import {
   useState
 } from 'react'
 import Announcement from './components/Announcement'
+import MemberBenefits from '@/components/MemberBenefits'
+import MemberCard from '@/components/MemberCard'
 import ReportCards from '@/components/ReportCards'
 import LangToggle from '@/components/LangToggle'
 import NoticeBar from '@/components/NoticeBar'
@@ -224,6 +226,9 @@ const LayoutIndex = props => {
   const { notice } = props
   return (
     <>
+      {/* 会员权益入口 */}
+      <MemberCard />
+
       {/* 日报 · 周报入口 */}
       <ReportCards cards={props.reportCards} />
 
@@ -472,12 +477,16 @@ const LayoutTagIndex = props => {
   )
 }
 
+/** 会员权益页 */
+const LayoutMember = () => <MemberBenefits />
+
 export {
   Layout404,
   LayoutArchive,
   LayoutBase,
   LayoutCategoryIndex,
   LayoutIndex,
+  LayoutMember,
   LayoutPostList,
   LayoutSearch,
   LayoutSlug,

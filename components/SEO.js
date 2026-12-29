@@ -457,6 +457,14 @@ const getSEOMeta = (props, router, locale) => {
         slug: '',
         type: 'website'
       }
+    case '/member':
+      return {
+        title: `会员权益 | ${siteInfo?.title}`,
+        description: '付费会员在发布当天读日报、周报和长文的全文，还能用研究图谱和播客卡片。',
+        image: `${siteInfo?.pageCover}`,
+        slug: 'member',
+        type: 'website'
+      }
     case '/archive':
       return {
         title: `${locale.NAV.ARCHIVE} | ${siteInfo?.title}`,

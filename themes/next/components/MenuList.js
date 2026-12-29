@@ -1,5 +1,7 @@
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
+import { withMemberMenu } from '@/lib/utils/member'
+import { useRouter } from 'next/router'
 import CONFIG from '../config'
 import { MenuItemCollapse } from './MenuItemCollapse'
 import { MenuItemDrop } from './MenuItemDrop'
@@ -8,6 +10,7 @@ export const MenuList = props => {
   const { customNav, customMenu } = props
   const postCount = props.sitePostCount ?? props.postCount
   const { locale } = useGlobal()
+  const router = useRouter()
   const archiveSlot = (
     <div className='bg-gray-300 dark:bg-gray-500 rounded-md text-gray-50 px-1 text-xs'>
       {postCount}
@@ -59,6 +62,7 @@ export const MenuList = props => {
   if (!links || links.length === 0) {
     return null
   }
+  links = withMemberMenu(links, router?.locale)
 
   return (
     <>
