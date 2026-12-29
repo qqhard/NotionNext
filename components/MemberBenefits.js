@@ -7,8 +7,7 @@ import { useEffect } from 'react'
 const KG = 'https://kg.recsys-frontier.com'
 const SHIYIN = 'https://podtok.recsys-frontier.com'
 const KG_INTRO = '/article/research-graph-podcasts'
-// 播客卡片介绍文发布到博客后填站内地址；没填时介绍文章里那一行直接去播客卡片网站
-const SHIYIN_INTRO = ''
+const SHIYIN_INTRO = '/article/daily-podcast-cards'
 
 const BENEFITS = [
   {
@@ -47,9 +46,7 @@ const ARTICLES = [
     title: '付费订阅附赠的研究图谱：播客访谈和论文脉络放在一起看',
     href: KG_INTRO
   },
-  SHIYIN_INTRO
-    ? { title: '播客卡片：行业播客拆成卡片，可以看，也可以连着听', href: SHIYIN_INTRO }
-    : { title: '播客卡片：行业播客拆成卡片，可以看，也可以连着听', href: SHIYIN, note: '打开网站' }
+  { title: '会员福利：可以听的日报和播客卡片', href: SHIYIN_INTRO }
 ]
 
 const TRIAL = [
@@ -151,7 +148,6 @@ export default function MemberBenefits() {
         {ARTICLES.map(a => (
           <li key={a.href}>
             <TextLink href={a.href}>{a.title}</TextLink>
-            {a.note && <span className='ml-2 whitespace-nowrap text-xs text-gray-400'>{a.note}</span>}
           </li>
         ))}
       </ul>
