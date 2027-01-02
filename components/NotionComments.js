@@ -1,19 +1,85 @@
 import { buildCommentTree, countReplies } from '@/lib/plugins/notionComments'
+import { useRouter } from 'next/router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 const ROOT_PAGE_SIZE = 10
 const REPLY_PAGE_SIZE = 2
 
-const formatTime = value => {
+// 界面文案：/en 页面用英文，其余用中文
+const TEXT = {
+  zh: {
+    justNow: '刚刚',
+    minutesAgo: n => `${n} 分钟前`,
+    hoursAgo: n => `${n} 小时前`,
+    loadFailed: '评论加载失败，请重试',
+    nameReserved: '这个名字是作者专用的，换一个名字吧',
+    tooMany: '评论太频繁了，请稍后再试',
+    badInput: '内容或邮箱格式不对，请检查一下',
+    submitFailed: '评论提交失败，请稍后重试',
+    pending: '评论已提交，审核通过后显示。',
+    posted: '评论已发布。',
+    author: '作者',
+    reply: '回复',
+    hideReplies: '收起回复',
+    viewReplies: n => `查看 ${n} 条回复`,
+    moreReplies: '展开更多回复',
+    title: '评论',
+    count: n => `${n} 条`,
+    replyingTo: name => `正在回复 @${name}`,
+    cancel: '取消',
+    replyPlaceholder: '写下回复...',
+    commentPlaceholder: '写下你的评论...',
+    namePlaceholder: '你的名字',
+    emailPlaceholder: '邮箱（选填，有人回复时通知你）',
+    submitting: '提交中...',
+    submit: '评论',
+    emailNote: '邮箱不会公开，只用来通知你收到了回复。',
+    retry: '重试',
+    moreComments: '加载更多评论',
+    empty: '还没有评论，来写第一条吧。'
+  },
+  en: {
+    justNow: 'just now',
+    minutesAgo: n => `${n} min ago`,
+    hoursAgo: n => `${n} hr ago`,
+    loadFailed: 'Could not load comments. Please try again.',
+    nameReserved: 'This name is reserved for the author. Please pick another one.',
+    tooMany: 'Too many comments in a short time. Please try again later.',
+    badInput: 'Please check your comment and email address.',
+    submitFailed: 'Could not post your comment. Please try again later.',
+    pending: 'Comment submitted. It will appear once approved.',
+    posted: 'Comment posted.',
+    author: 'Author',
+    reply: 'Reply',
+    hideReplies: 'Hide replies',
+    viewReplies: n => (n === 1 ? 'View 1 reply' : `View ${n} replies`),
+    moreReplies: 'Show more replies',
+    title: 'Comments',
+    count: n => (n === 1 ? '1 comment' : `${n} comments`),
+    replyingTo: name => `Replying to @${name}`,
+    cancel: 'Cancel',
+    replyPlaceholder: 'Write a reply...',
+    commentPlaceholder: 'Write a comment...',
+    namePlaceholder: 'Your name',
+    emailPlaceholder: 'Email (optional, for reply alerts)',
+    submitting: 'Posting...',
+    submit: 'Comment',
+    emailNote:
+      'Your email stays private. It is only used to tell you about replies.',
+    retry: 'Retry',
+    moreComments: 'Load more comments',
+    empty: 'No comments yet. Be the first to write one.'
+  }
+}
+
+const formatTime = (value, t, dateLocale) => {
   const date = new Date(value)
   const diff = Date.now() - date.getTime()
   if (Number.isNaN(diff)) return ''
-  if (diff < 60 * 1000) return '刚刚'
-  if (diff < 60 * 60 * 1000) return `${Math.floor(diff / 60000)} 分钟前`
-  if (diff < 24 * 60 * 60 * 1000) {
-    return `${Math.floor(diff / 3600000)} 小时前`
-  }
-  return date.toLocaleDateString()
+  if (diff < 60 * 1000) return t.justNow
+  if (diff < 60 * 60 * 1000) return t.minutesAgo(Math.floor(diff / 60000))
+  if (diff < 24 * 60 * 60 * 1000) return t.hoursAgo(Math.floor(diff / 3600000))
+  return date.toLocaleDateString(dateLocale)
 }
 
 // 名字和邮箱记在读者自己的浏览器里，下次不用重填
@@ -22,6 +88,8 @@ const PROFILE_KEY = 'notion-comments-profile'
 const getInitial = name => (name || '?').trim().slice(0, 1).toUpperCase()
 
 const NotionComments = ({ postId }) => {
+  const isEn = /^en/i.test(useRouter().locale || '')
+  const t = isEn ? TEXT.en : TEXT.zh
   const [comments, setComments] = useState([])
   const [content, setContent] = useState('')
   const [author, setAuthor] = useState('')
@@ -47,11 +115,11 @@ const NotionComments = ({ postId }) => {
       if (!response.ok) throw new Error('Failed to load comments')
       setComments(await response.json())
     } catch (error) {
-      setError('评论加载失败，请重试')
+      setError(t.loadFailed)
     } finally {
       setLoading(false)
     }
-  }, [postId])
+  }, [postId, t])
 
   useEffect(() => {
     try {
@@ -93,12 +161,12 @@ const NotionComments = ({ postId }) => {
       if (!response.ok) {
         const message =
           response.status === 403
-            ? '这个名字是作者专用的，换一个名字吧'
+            ? t.nameReserved
             : response.status === 429
-              ? '评论太频繁了，请稍后再试'
+              ? t.tooMany
               : response.status === 400
-                ? '内容或邮箱格式不对，请检查一下'
-                : '评论提交失败，请稍后重试'
+                ? t.badInput
+                : t.submitFailed
         throw new Error(message)
       }
       const result = await response.json()
@@ -110,15 +178,13 @@ const NotionComments = ({ postId }) => {
       } catch (e) {}
       setContent('')
       setReplyTo('')
-      setNotice(
-        result.pending ? '评论已提交，审核通过后显示。' : '评论已发布。'
-      )
+      setNotice(result.pending ? t.pending : t.posted)
       if (replyTo) {
         setExpandedReplies(current => ({ ...current, [replyTo]: true }))
       }
       await loadComments()
     } catch (error) {
-      setError(error.message || '评论提交失败，请稍后重试')
+      setError(error.message || t.submitFailed)
     } finally {
       setSubmitting(false)
     }
@@ -189,11 +255,15 @@ const NotionComments = ({ postId }) => {
             </span>
             {comment.isAuthor && (
               <span className='rounded bg-blue-600 px-1.5 py-0.5 text-xs leading-none text-white'>
-                作者
+                {t.author}
               </span>
             )}
             <time className='text-gray-500 dark:text-gray-400'>
-              {formatTime(comment.createdTime)}
+              {formatTime(
+                comment.createdTime,
+                t,
+                isEn ? 'en-US' : undefined
+              )}
             </time>
           </header>
 
@@ -207,7 +277,7 @@ const NotionComments = ({ postId }) => {
               className='text-blue-600 hover:underline dark:text-blue-400'
               onClick={() => startReply(comment)}
             >
-              回复
+              {t.reply}
             </button>
 
             {hasReplies && level === 0 && (
@@ -216,7 +286,7 @@ const NotionComments = ({ postId }) => {
                 className='text-gray-600 hover:underline dark:text-gray-300'
                 onClick={() => toggleReplies(comment.id)}
               >
-                {repliesOpen ? '收起回复' : `查看 ${replyCount} 条回复`}
+                {repliesOpen ? t.hideReplies : t.viewReplies(replyCount)}
               </button>
             )}
           </div>
@@ -230,7 +300,7 @@ const NotionComments = ({ postId }) => {
                   className='ml-12 text-sm text-gray-600 hover:underline dark:text-gray-300'
                   onClick={() => showMoreReplies(comment.id)}
                 >
-                  展开更多回复
+                  {t.moreReplies}
                 </button>
               )}
             </div>
@@ -245,22 +315,22 @@ const NotionComments = ({ postId }) => {
       <section className='rounded-md border border-gray-200 p-4 dark:border-gray-700'>
         <div className='mb-3 flex items-center justify-between gap-3'>
           <h3 className='text-base font-semibold text-gray-900 dark:text-gray-100'>
-            评论
+            {t.title}
           </h3>
           <span className='text-sm text-gray-500 dark:text-gray-400'>
-            {comments.length} 条
+            {t.count(comments.length)}
           </span>
         </div>
 
         {replyTarget && (
           <div className='mb-3 flex items-center justify-between gap-3 rounded-md bg-gray-100 px-3 py-2 text-sm dark:bg-gray-800'>
-            <span className='truncate'>正在回复 @{replyTarget.author}</span>
+            <span className='truncate'>{t.replyingTo(replyTarget.author)}</span>
             <button
               type='button'
               className='shrink-0 text-gray-600 hover:underline dark:text-gray-300'
               onClick={() => setReplyTo('')}
             >
-              取消
+              {t.cancel}
             </button>
           </div>
         )}
@@ -276,7 +346,7 @@ const NotionComments = ({ postId }) => {
             className='w-full rounded-md border border-gray-300 bg-transparent p-3 text-sm outline-none focus:border-blue-500 dark:border-gray-600'
             maxLength={2000}
             onChange={event => setContent(event.target.value)}
-            placeholder={replyTarget ? '写下回复...' : '写下你的评论...'}
+            placeholder={replyTarget ? t.replyPlaceholder : t.commentPlaceholder}
             required
             rows={4}
             value={content}
@@ -294,7 +364,7 @@ const NotionComments = ({ postId }) => {
               className='min-w-0 rounded-md border border-gray-300 bg-transparent p-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600'
               maxLength={40}
               onChange={event => setNickname(event.target.value)}
-              placeholder='你的名字'
+              placeholder={t.namePlaceholder}
               required
               value={nickname}
             />
@@ -302,7 +372,7 @@ const NotionComments = ({ postId }) => {
               className='min-w-0 rounded-md border border-gray-300 bg-transparent p-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600'
               maxLength={254}
               onChange={event => setAuthor(event.target.value)}
-              placeholder='邮箱（选填，有人回复时通知你）'
+              placeholder={t.emailPlaceholder}
               type='email'
               value={author}
             />
@@ -311,11 +381,11 @@ const NotionComments = ({ postId }) => {
               className='rounded-md bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-60'
               disabled={submitting}
             >
-              {submitting ? '提交中...' : replyTarget ? '回复' : '评论'}
+              {submitting ? t.submitting : replyTarget ? t.reply : t.submit}
             </button>
           </div>
           <p className='text-xs text-gray-500 dark:text-gray-400'>
-            邮箱不会公开，只用来通知你收到了回复。
+            {t.emailNote}
           </p>
         </form>
       </section>
@@ -336,7 +406,7 @@ const NotionComments = ({ postId }) => {
               void loadComments()
             }}
           >
-            重试
+            {t.retry}
           </button>
         </div>
       )}
@@ -362,13 +432,13 @@ const NotionComments = ({ postId }) => {
                   setVisibleRootCount(count => count + ROOT_PAGE_SIZE)
                 }
               >
-                加载更多评论
+                {t.moreComments}
               </button>
             )}
           </>
         ) : (
           <p className='rounded-md border border-dashed border-gray-300 py-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400'>
-            还没有评论，来写第一条吧。
+            {t.empty}
           </p>
         )}
       </section>
