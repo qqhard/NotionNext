@@ -26,7 +26,9 @@ export async function record(env, from, request) {
 
 export function onRequest({ request, env, waitUntil }) {
   const from = (new URL(request.url).searchParams.get('from') || '').replace(/[^\w-]/g, '').slice(0, 40)
-  const dest = `${TARGET}&utm_source=${from || 'blog'}&utm_medium=${from || 'go'}`
+  // 会员权益页的两个按钮（from=member_top / member_how）也算博客引流：utm_source 记 blog，位置留在 utm_medium（2027-01-02）
+  const source = /^member(_|$)/.test(from) ? 'blog' : from || 'blog'
+  const dest = `${TARGET}&utm_source=${source}&utm_medium=${from || 'go'}`
   waitUntil(record(env, from, request).catch(() => {}))
   return new Response(null, {
     status: 302,

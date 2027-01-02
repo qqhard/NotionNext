@@ -1,7 +1,8 @@
 import { siteConfig } from '@/lib/config'
 import { compressImage, mapImgUrl } from '@/lib/db/notion/mapImage'
 import NotionEmbed from '@/components/NotionEmbed'
-import NotionLink from '@/components/NotionLink'
+import NotionLink, { SidebarNotionLink } from '@/components/NotionLink'
+import { withSubstackUtm } from '@/lib/cf/substackUtm'
 import { isBrowser, loadExternalResource } from '@/lib/utils'
 import mediumZoom from '@fisch0920/medium-zoom'
 import 'katex/dist/katex.min.css'
@@ -27,7 +28,7 @@ const NotionPage = props =>
     <NotionPageBody {...props} />
   )
 
-const NotionPageBody = ({ post, className }) => {
+const NotionPageBody = ({ post, className, inSidebar }) => {
   // 是否关闭数据库和画册的点击跳转
   const POST_DISABLE_GALLERY_CLICK = siteConfig('POST_DISABLE_GALLERY_CLICK')
   const POST_DISABLE_DATABASE_CLICK = siteConfig('POST_DISABLE_DATABASE_CLICK')
@@ -183,7 +184,7 @@ const NotionPageBody = ({ post, className }) => {
           Collection,
           Embed: NotionEmbed,
           Equation,
-          Link: NotionLink,
+          Link: inSidebar ? SidebarNotionLink : NotionLink,
           Modal,
           Pdf,
           Quote: NotionQuote,
@@ -385,7 +386,7 @@ const NotionText = ({ value }) => {
         else if (type === 'i') element = <em>{element}</em>
         else if (type === 's') element = <s>{element}</s>
         else if (type === 'c') element = <code>{element}</code>
-        else if (type === 'a') element = <a href={Array.isArray(fmt) ? fmt[1] : '#'}>{element}</a>
+        else if (type === 'a') element = <a href={Array.isArray(fmt) ? withSubstackUtm(fmt[1], 'article') : '#'}>{element}</a>
       }
     }
     return <span key={i}>{element}</span>

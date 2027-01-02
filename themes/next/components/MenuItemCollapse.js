@@ -1,5 +1,6 @@
 import Collapse from '@/components/Collapse'
 import SmartLink from '@/components/SmartLink'
+import { withSubstackUtm } from '@/lib/cf/substackUtm'
 import { useState } from 'react'
 
 /**
@@ -29,7 +30,7 @@ export const MenuItemCollapse = props => {
         onClick={toggleShow}>
         {!hasSubMenu && (
           <SmartLink
-            href={link?.href}
+            href={withSubstackUtm(link?.href, 'nav')}
             target={link?.target}
             className={`w-full my-auto items-center justify-between flex ${link?.highlight ? '' : 'dark:text-gray-200'}`}>
             <div>
@@ -65,7 +66,7 @@ export const MenuItemCollapse = props => {
                 className='whitespace-nowrap   dark:text-gray-200
               not:last-child:border-b-0 border-b dark:border-gray-800 py-2 px-14 cursor-pointer hover:bg-gray-100
               font-extralight dark:bg-black text-left justify-start text-gray-600 bg-gray-50 dark:hover:bg-gray-900 tracking-widest transition-all duration-200'>
-                <SmartLink href={sLink.href} target={link?.target}>
+                <SmartLink href={withSubstackUtm(sLink.href, 'nav')} target={link?.target}>
                   <div>
                     {sLink.icon && (
                       <div

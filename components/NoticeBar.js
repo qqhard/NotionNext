@@ -1,3 +1,5 @@
+import { withSubstackUtm } from '@/lib/cf/substackUtm'
+
 /**
  * 手机首页的紧凑公告条（作者 2026-11-29）：📣 + 第一行加粗 + 其余合成一行灰字
  * 内容取自 Notion 公告页的正文段落，桌面端仍用原来的公告卡
@@ -16,7 +18,7 @@ const stripEdges = text =>
 const Line = ({ segments }) =>
   segments.map((seg, i) =>
     seg.link ? (
-      <a key={i} href={seg.link} target='_blank' rel='noopener noreferrer' className='underline decoration-dotted underline-offset-2 hover:text-[#FF6719]'>
+      <a key={i} href={withSubstackUtm(seg.link, 'notice')} target='_blank' rel='noopener noreferrer' className='underline decoration-dotted underline-offset-2 hover:text-[#FF6719]'>
         {seg.text}
       </a>
     ) : (

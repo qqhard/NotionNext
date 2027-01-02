@@ -1,3 +1,5 @@
+import { withSubstackUtm } from '@/lib/cf/substackUtm'
+
 const EXTERNAL_HTTP_LINK = /^https?:\/\//i
 
 const mergeRelValues = (...values) => {
@@ -44,7 +46,7 @@ export const shouldOpenNotionLinkInNewTab = (href, target, siteOrigin) => {
   return isExternalHttpLink(href, fallbackOrigin)
 }
 
-const NotionLink = ({ href, target, rel, ...props }) => {
+const NotionLink = ({ href, target, rel, utmMedium = 'article', ...props }) => {
   const shouldOpenInNewTab = shouldOpenNotionLinkInNewTab(href, target)
   const normalizedTarget = shouldOpenInNewTab ? '_blank' : target
   const normalizedRel = shouldOpenInNewTab
@@ -52,8 +54,18 @@ const NotionLink = ({ href, target, rel, ...props }) => {
     : rel
 
   return (
-    <a {...props} href={href} target={normalizedTarget} rel={normalizedRel} />
+    <a
+      {...props}
+      href={withSubstackUtm(href, utmMedium)}
+      target={normalizedTarget}
+      rel={normalizedRel}
+    />
   )
 }
+
+/** 侧栏公告里的链接，来源位置记成 sidebar */
+export const SidebarNotionLink = props => (
+  <NotionLink {...props} utmMedium='sidebar' />
+)
 
 export default NotionLink

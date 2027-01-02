@@ -1,3 +1,4 @@
+import { withSubstackUtm } from '@/lib/cf/substackUtm'
 import SmartLink from '@/components/SmartLink'
 import { siteConfig } from '@/lib/config'
 import { hit, MEMBER_PATH } from '@/lib/utils/member'
@@ -62,7 +63,7 @@ const H2 = ({ children }) => (
 
 const TextLink = ({ href, children }) => (
   <SmartLink
-    href={href}
+    href={withSubstackUtm(href, 'member')}
     {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     className='font-semibold text-[#ea580c] hover:underline dark:text-orange-400'>
     {children} <span aria-hidden='true'>→</span>

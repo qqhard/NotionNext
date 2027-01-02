@@ -1,4 +1,5 @@
 import SmartLink from '@/components/SmartLink'
+import { withSubstackUtm } from '@/lib/cf/substackUtm'
 import { siteConfig } from '@/lib/config'
 import { getFreeDay } from '@/lib/utils/paywall'
 import { useRouter } from 'next/router'
@@ -66,7 +67,7 @@ export default function SubstackPaywall({ post }) {
         {paywall.url && (
           <div>
             <a
-              href={paywall.url}
+              href={withSubstackUtm(paywall.url, 'paywall')}
               target='_blank'
               rel='noopener noreferrer'
               className='inline-flex items-center gap-2 rounded-full bg-[#FF6719] px-8 py-3 text-base font-semibold text-white shadow-md shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-[#E85A0C] hover:shadow-lg dark:shadow-none'>

@@ -1,4 +1,5 @@
 import SmartLink from '@/components/SmartLink'
+import { withSubstackUtm } from '@/lib/cf/substackUtm'
 import { useState } from 'react'
 
 export const MenuItemDrop = ({ link }) => {
@@ -12,7 +13,7 @@ export const MenuItemDrop = ({ link }) => {
       className={`relative py-1.5 px-5 duration-300 text-base justify-between hover:bg-gray-700 hover:text-white hover:shadow-lg cursor-pointer flex flex-nowrap items-center ${link?.highlight ? 'bg-orange-50 font-semibold text-[#FF6719] dark:bg-gray-800' : 'font-light'}`}>
       {!hasSubMenu && (
         <SmartLink
-          href={link?.href}
+          href={withSubstackUtm(link?.href, 'nav')}
           target={link?.target}
           className='w-full my-auto items-center justify-between flex '>
           <div>
@@ -47,7 +48,7 @@ export const MenuItemDrop = ({ link }) => {
             return (
               <li key={sLink.id}>
                 <SmartLink
-                  href={sLink.href}
+                  href={withSubstackUtm(sLink.href, 'nav')}
                   target={link?.target}
                   className='my-auto h-9 pl-4 items-center justify-start flex not:last-child:border-b-0 border-b text-gray-700 dark:text-gray-200  hover:bg-gray-50 dark:hover:bg-gray-900 tracking-widest transition-all duration-200  dark:border-gray-800 '>
                   {sLink.icon && (
